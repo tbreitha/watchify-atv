@@ -57,7 +57,7 @@ data class TtUpdate(
 )
 
 /**
- * Update-Suche für Jellyfin TT über die öffentlichen GitHub-Releases von tbreitha/jellyfin-tuner-tags.
+ * Update-Suche für Jellyfin TT über die öffentlichen GitHub-Releases von tbreitha/watchify-atv (bis tt.41: tbreitha/jellyfin-tuner-tags).
  *
  * Die TV-APK heißt `Watchify-ATV_<version>-tt.<n>.apk` (früher `jellyfin-tt-tv_<version>-tt.<n>.apk`) und liegt entweder in einem eigenen Release (Tag endet auf
  * `-tt.<n>`) oder zusammen mit dem Server in einem Tuner-Tags-Release. Maßgeblich ist <n> aus dem Namen der APK
@@ -65,7 +65,7 @@ data class TtUpdate(
  * Versionen ohne `-tt.`-Endung suchen nicht.
  */
 object TtUpdater {
-	private const val RELEASES_URL = "https://api.github.com/repos/tbreitha/jellyfin-tuner-tags/releases?per_page=50"
+	private const val RELEASES_URL = "https://api.github.com/repos/tbreitha/watchify-atv/releases?per_page=50"
 	private const val PREFS = "tt_update"
 	private const val KEY_LAST_CHECK = "last_check"
 	private const val INTERVAL_MS = 12 * 60 * 60 * 1000L

@@ -1,83 +1,152 @@
-> **Watchify ATV – früher „Jellyfin TT“ (Zweig `android-tv`):** Tuner-Tags-Variante mit Kanalansicht, Senderleiste,
-> Multiview, Timeshift, Aufnahme aus dem EPG, Pluto TV, Samsung TV Plus und Rakuten TV. Beschreibung: [Tuner-Tags-README](https://github.com/tbreitha/jellyfin-tuner-tags#android-tv-app-watchify-atv),
-> Downloads: [Releases](https://github.com/tbreitha/jellyfin-tuner-tags/releases).
->
-> <img alt="Watchify ATV – Samsung TV Plus" src="https://raw.githubusercontent.com/tbreitha/jellyfin-tuner-tags/tuner-tags/docs/screenshots/watchify-atv-samsung.png" width="70%"/>
+# Watchify ATV – IPTV Player & Jellyfin Client for Android TV, Google TV and Fire TV
 
-<h1 align="center">Jellyfin for Android TV</h1>
-<h3 align="center">Part of the <a href="https://jellyfin.org">Jellyfin Project</a></h3>
+**Standalone IPTV player** for M3U/M3U8 playlists with XMLTV EPG – no server, no account – plus a full
+**Jellyfin client** with a set-top-box style live TV experience.
+
+![Watchify ATV – IPTV player with M3U playlists, EPG and live TV for Android TV, Google TV and Fire TV](docs/social-preview.png)
+
+**Download:** [latest release](https://github.com/tbreitha/watchify-atv/releases/latest) (`Watchify-ATV_<version>.apk`) ·
+Sister projects: [Watchify for Android Auto](https://github.com/tbreitha/watchify-aa) ·
+[Jellyfin Tuner-Tags server](https://github.com/tbreitha/jellyfin-tuner-tags)
+
+## About (English)
+
+### 📺 Standalone IPTV player
+- Plays your own **IPTV playlists (M3U / M3U8, HLS)** directly – **no Jellyfin server, no account, no backend**.
+- Playlist groups become categories; channels show logo, number, the current and next programme with progress.
+- **EPG / TV guide** from the playlist's XMLTV address (`url-tvg` / `x-tvg-url`, also `.xml.gz`) or from a separate
+  EPG address you enter yourself.
+- Add a playlist by scanning a **QR code** with your phone (a small web page served by the TV) or type it in with the
+  remote – playlist and EPG address can go into the same field.
+- Channel list and guide over the running picture, programme details, last-channel button (double OK).
+- Free streaming channels from **Pluto TV, Samsung TV Plus and Rakuten TV** built in.
+- The app ships **no channel lists** of its own – it plays what you add.
+
+### 🎬 Jellyfin client
+- Based on the official [Jellyfin for Android TV](https://github.com/jellyfin/jellyfin-androidtv) app (0.20.1).
+- Live TV like a set-top box: channel list and **EPG** over the running picture, info bar, channel +/−, number keys,
+  **timeshift**, **multiview**, recording from the guide.
+- Works best with the [Jellyfin Tuner-Tags](https://github.com/tbreitha/jellyfin-tuner-tags) server (channel lists by
+  tuner tag, fallback channels), but also with a normal Jellyfin server – and **without any server at all**.
+- Installs **next to** the official app (own app id `de.koweco.jellyfin.tv`), built-in update check.
+
+*Keywords: IPTV player, IPTV client, M3U player, M3U8 player, standalone IPTV app, Android TV IPTV, Google TV IPTV,
+Fire TV IPTV, Fire Stick IPTV, Jellyfin client, Jellyfin Android TV, EPG, XMLTV, TV guide, live TV, HLS, Pluto TV,
+Samsung TV Plus, Rakuten TV, Kotlin, Jetpack Compose.*
 
 ---
 
-<p align="center">
-<img alt="Logo banner" src="https://raw.githubusercontent.com/jellyfin/jellyfin-ux/master/branding/SVG/banner-logo-solid.svg?sanitize=true"/>
-<br/><br/>
-<a href="https://github.com/jellyfin/jellyfin-androidtv">
-<img alt="GPL 2.0 License" src="https://img.shields.io/github/license/jellyfin/jellyfin-androidtv.svg"/>
-</a>
-<a href="https://github.com/jellyfin/jellyfin-androidtv/releases">
-<img alt="Current Release" src="https://img.shields.io/github/release/jellyfin/jellyfin-androidtv.svg"/>
-</a>
-<a href="https://translate.jellyfin.org/projects/jellyfin-android/jellyfin-androidtv/">
-<img alt="Translation Status" src="https://translate.jellyfin.org/widgets/jellyfin-android/-/jellyfin-androidtv/svg-badge.svg"/>
-</a>
-<br/>
-<a href="https://opencollective.com/jellyfin">
-<img alt="Donate" src="https://img.shields.io/opencollective/all/jellyfin.svg?label=backers"/>
-</a>
-<a href="https://features.jellyfin.org">
-<img alt="Feature Requests" src="https://img.shields.io/badge/fider-vote%20on%20features-success.svg"/>
-</a>
-<a href="https://matrix.to/#/+jellyfin:matrix.org">
-<img alt="Chat on Matrix" src="https://img.shields.io/matrix/jellyfin:matrix.org.svg?logo=matrix"/>
-</a>
-<br/>
-<a href="https://play.google.com/store/apps/details?id=org.jellyfin.androidtv">
-<img width="153" alt="Jellyfin on Google Play" src="https://jellyfin.org/images/store-icons/google-play.png"/>
-</a>
-<a href="https://www.amazon.com/gp/aw/d/B07TX7Z725">
-<img width="153" alt="Jellyfin on Amazon Appstore" src="https://jellyfin.org/images/store-icons/amazon.png"/>
-</a>
-<a href="https://f-droid.org/en/packages/org.jellyfin.androidtv/">
-<img width="153" alt="Jellyfin on F-Droid" src="https://jellyfin.org/images/store-icons/fdroid.png"/>
-</a>
-<br/>
-<a href="https://repo.jellyfin.org/releases/client/androidtv/">Download archive</a>
-</p>
+## Über die App (Deutsch)
 
-Jellyfin for Android TV is a Jellyfin client for Android TV, Nvidia Shield, and Amazon Fire TV devices. We welcome all contributions and pull
-requests! If you have a larger feature in mind please open an issue so we can discuss the implementation before you start. 
+![Obere Leiste von Watchify ATV: Startseite, Suche, Live TV, Multiview, TV-Listen (markiert), Pluto TV, Samsung TV Plus, Rakuten TV](docs/screenshots/watchify-atv-leiste.png)
 
-## Building
+**Watchify ATV** (früher Moviefy ATV bzw. Jellyfin TT) für Android TV, Google TV und Fire TV – Bedienung mit der
+Fernbedienung, Live TV wie beim Sat-Receiver, ein **eigener IPTV-Player für M3U-Listen**, dazu Pluto TV, Samsung TV Plus
+und Rakuten TV. Läuft auch **ganz ohne Jellyfin-Server**.
 
-The app uses Gradle and requires the Android SDK. We recommend using Android Studio, which includes all required dependencies, for
-development and building. For manual building without Android Studio make sure a compatible JDK and Android SDK are installed and in your
-PATH, then use the Gradle wrapper (`./gradlew`) to build the project with the `assembleDebug` Gradle task to generate an apk file:
+Basiert auf [Jellyfin for Android TV](https://github.com/jellyfin/jellyfin-androidtv) 0.20.1 und nutzt die
+Erweiterungen des Servers [Jellyfin Tuner-Tags](https://github.com/tbreitha/jellyfin-tuner-tags). **Eine App für alle
+Geräte:** auf dem Fernseher die TV-Oberfläche, auf Handy und Tablet (Touch) die Weboberfläche des Servers im Vollbild.
+Wird **neben** der offiziellen App installiert (eigene App-Kennung `de.koweco.jellyfin.tv`).
 
-```shell
-./gradlew assembleDebug
+### TV-Listen – eigener IPTV-Player für M3U-Listen
+
+| | |
+|---|---|
+| ![TV-Listen: Gruppen der Liste als Kategorien, Sender mit Logo, laufender und nächster Sendung](docs/screenshots/watchify-atv-tv-listen.png) | ![TV-Listen verwalten: Liste per QR-Code mit dem Handy oder am Fernseher eintragen](docs/screenshots/watchify-atv-tv-listen-verwalten.png) |
+| Eigene Senderliste mit Programm | Liste per QR-Code oder Fernbedienung eintragen |
+
+- **„TV-Listen“** steht als erster Knopf in der oberen Leiste und ist beim Start der App markiert – einmal OK und das
+  eigene Fernsehen läuft.
+- Spielt **eigene M3U-Listen** direkt vom Stream ab, ohne Umweg über einen Server. Die Gruppen der Liste werden zu
+  Kategorien, die Sender erscheinen mit Logo, Nummer, laufender Sendung, Fortschritt und nächster Sendung.
+- **Programm (EPG)** aus der in der Liste angegebenen XMLTV-Adresse (`url-tvg` bzw. `x-tvg-url`, auch gepackt als `.gz`)
+  – oder aus einer **eigenen EPG-Adresse**, falls die Liste keine mitbringt oder deren EPG gerade nicht geht
+  (OK auf die Liste unter „TV-Listen verwalten“).
+- **Liste eintragen ohne Tipperei:** QR-Code mit dem Handy scannen – es öffnet sich eine kleine Seite, die direkt vom
+  Fernseher kommt; dort Adresse (und optional EPG-Adresse) einfügen, fertig. Am Fernseher geht es auch: M3U-Adresse und
+  optional dahinter die EPG-Adresse in **ein** Feld, getrennt durch Leerzeichen – so reicht die Handy-Tastatur.
+- Mehrere Listen gleichzeitig; verwalten über „TV-Listen verwalten“ am Ende der Kategorien.
+- Die App bringt **keine eigenen Senderlisten** mit – sie spielt nur ab, was man selbst einträgt.
+
+### Kostenlose Sender
+
+![Samsung TV Plus in Watchify ATV: Kategorien und Sender mit Programm](docs/screenshots/watchify-atv-samsung.png)
+
+- **Pluto TV**, **Samsung TV Plus** und **Rakuten TV** haben je einen eigenen Knopf in der oberen Leiste:
+  Kategorien links (eigenes Symbol je Kategorie), Sender rechts mit Logo, laufender Sendung, Restzeit und Fortschritt.
+  Die Streams kommen direkt vom Anbieter.
+
+### Fernsehen wie beim Receiver – auch bei TV-Listen und den kostenlosen Sendern
+
+| | |
+|---|---|
+| ![Senderliste links über dem laufenden Bild, rechts das Programm des markierten Senders](docs/screenshots/watchify-atv-senderliste-programm.png) | ![Sendungsdetails mit dem ganzen Beschreibungstext](docs/screenshots/watchify-atv-sendungsdetails.png) |
+| ◀ Senderliste, ▶ Programm – das Bild läuft weiter | OK auf eine Sendung: Details mit ganzem Text |
+
+- **▲▼** bzw. Kanal +/− schaltet innerhalb der Kategorie, **OK** blendet die Info ein.
+- **◀** öffnet die Senderliste über dem laufenden Bild, **▶** zeigt das Programm des markierten Senders.
+- **OK auf einer Sendung** öffnet die Details mit Zeit, Titel, Episode, Fortschritt und dem ganzen Beschreibungstext;
+  bei laufenden Sendungen schaltet OK direkt um.
+- **2× OK schnell hintereinander** springt zum zuletzt gesehenen Sender – und wieder zurück.
+
+### Live TV vom Jellyfin-Server
+- **Kanalansicht:** Senderlogos im 5:3-Format, laufende Sendung mit Uhrzeit und Fortschritt; nach dem Schauen steht der
+  Fokus wieder auf dem zuletzt gesehenen Sender.
+- **Tasten beim Fernsehen:** OK = Infokasten, ▲▼ = Sender wechseln, ◀ = Senderliste, ▶ = Player-Leiste,
+  Zurück = beenden. **Kanal +/−** schaltet in der gewählten Liste weiter, **0** springt zum zuletzt gesehenen Sender,
+  **Zifferntasten** wählen die Sendernummer.
+- **Senderliste links** über dem laufenden Bild: Logo, laufende und nächste Sendung; ▶ öffnet das **Programm (EPG)**
+  des markierten Senders, OK auf einer Sendung zeigt die **Sendungsdetails**.
+- Aus den Sendungsdetails: **umschalten**, **erinnern** (Hinweis kurz vor Beginn), **aufnehmen** bzw.
+  **Serie aufnehmen** über den DVR des Servers.
+- **Infoleiste** nach jedem Umschalten: Logo, Nummer und Name, laufende Sendung mit Fortschritt, nächste Sendung,
+  gewählte Liste und Uhrzeit.
+- **Timeshift:** Live TV anhalten und innerhalb der laufenden Sitzung zurückspulen.
+- **Schnelles Umschalten:** Die Nachbarsender werden im Hintergrund vorbereitet.
+- **Senderliste wählen** (Tuner-Tags des Servers, z. B. IPTV/SAT) – Kanäle, Guide und Übersicht zeigen nur diese Liste.
+- **Multiview:** zwei Sender nebeneinander, ◀ ▶ wechselt Bild und Ton, OK öffnet die Senderauswahl mit Logo und EPG.
+- **Ausweichsender** über den Server (Schalter in den Live-TV-Einstellungen des Servers).
+
+### Auch ohne Jellyfin-Server
+- **Kein Server eingetragen:** Die App startet direkt mit TV-Listen, Pluto TV, Samsung TV Plus und Rakuten TV.
+- **Server eingetragen, aber nicht erreichbar** (z. B. unterwegs): gleicher Bereich mit kurzem Hinweis; „Erneut
+  verbinden“ oben rechts meldet mit der letzten Anmeldung wieder an.
+- Einen Server kann man jederzeit später eintragen – ab dem nächsten Start geht es dann wieder mit ihm los.
+
+### Sonstiges
+- Obere Leiste mit farbigen Symbolkacheln (Startseite, Suche, Live TV, Multiview, TV-Listen, Pluto TV, Samsung TV Plus,
+  Rakuten TV); der Name erscheint beim Markieren, das gerade offene Angebot hat einen orangen Strich.
+- Wechselnde Film- und Serien-Hintergründe, wenn ein Element kein eigenes Hintergrundbild hat.
+- **Update-Funktion:** sucht beim Start (höchstens alle 12 Stunden) und unter Einstellungen → „Nach Updates suchen“
+  in den [Releases](https://github.com/tbreitha/watchify-atv/releases) nach einer neueren Version.
+
+## Installation
+
+`Watchify-ATV_<version>.apk` aus den [Releases](https://github.com/tbreitha/watchify-atv/releases) auf den Fernseher
+bringen (USB-Stick mit Dateimanager, „Downloader“-App oder `adb install Watchify-ATV_<version>.apk`) und installieren;
+„Unbekannte Quellen“ muss für die installierende App erlaubt sein. Updates danach direkt aus der App.
+
+Bis Version tt.41 lagen die Releases im Repo [jellyfin-tuner-tags](https://github.com/tbreitha/jellyfin-tuner-tags);
+ab tt.42 sucht die App hier.
+
+## Selbst bauen
+
+```sh
+git clone https://github.com/tbreitha/watchify-atv.git
+cd watchify-atv
+REV=<n> ABLAGE=- packaging-tt/baue-apk.sh
 ```
 
-The task will create an APK file in the `/app/build/outputs/apk/debug` directory. This APK file uses a different app-id from our stable
-builds and can be manually installed to your device.
+Benötigt: JDK 21, Android-SDK und einen eigenen Signierschlüssel.
 
-## Branching
+## Grundlage, Marken und Lizenz
 
-The `master` branch is the primary development branch and the target for all pull requests. It is **unstable** and may contain breaking
-changes or unresolved bugs. For production deployments and forks, always use the latest `release-x.y.z` branch. Do not base production work
-or long-lived forks on `master`.
+Basiert auf [Jellyfin for Android TV](https://github.com/jellyfin/jellyfin-androidtv) – vielen Dank an das
+Jellyfin-Team. Dies ist keine offizielle Jellyfin-App; Fehler bitte hier melden, nicht beim Jellyfin-Projekt.
 
-Release branches are created at the start of a beta cycle and are kept up to date with each published release. Maintainers will cherry-pick
-selected changes into release branches as needed for backports. These branches are reused for subsequent patch releases.
+Screenshots vom Fernseher-Emulator; die TV-Listen-Bilder zeigen eine Beispielliste mit öffentlich-rechtlichen Sendern,
+im Hintergrund läuft ein Testbild. Pluto TV, Samsung TV Plus und Rakuten TV sind Marken ihrer jeweiligen Inhaber;
+Watchify ist kein offizieller Client dieser Dienste.
 
-## Translating
-
-Translations can be improved very easily from our [Weblate](https://translate.jellyfin.org/projects/jellyfin-android/jellyfin-androidtv)
-instance. Look through the following graphic to see if your native language could use some work! We cannot accept changes to translation
-files via pull requests.
-
-<p align="center">
-<a href="https://translate.jellyfin.org/engage/jellyfin-android/">
-<img alt="Detailed Translation Status" src="https://translate.jellyfin.org/widgets/jellyfin-android/-/jellyfin-androidtv/multi-auto.svg"/>
-</a>
-</p>
+Lizenz: GPL-2.0 wie das Original, siehe [LICENSE](LICENSE).
