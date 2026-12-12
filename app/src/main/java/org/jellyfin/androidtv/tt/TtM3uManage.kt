@@ -193,7 +193,7 @@ private fun typeList(context: Context) {
 	val pad = (16 * context.resources.displayMetrics.density).toInt()
 	val name = EditText(context).apply { hint = context.getString(R.string.tt_m3u_name_hint); setSingleLine() }
 	val url = EditText(context).apply {
-		hint = "https://…/liste.m3u"
+		hint = context.getString(R.string.tt_m3u_url_hint)
 		setSingleLine()
 		inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
 	}
@@ -201,21 +201,36 @@ private fun typeList(context: Context) {
 	val box = LinearLayout(context).apply {
 		orientation = LinearLayout.VERTICAL
 		setPadding(pad, pad / 2, pad, 0)
-		addView(name)
+		// Adresse zuerst (bekommt den Fokus): dort lässt sich auch alles auf einmal eingeben, z. B. mit der Tastatur
+		// der Fernbedienungs-App am Handy – „M3U-Adresse EPG-Adresse“
 		addView(url)
 		addView(epg)
+		addView(name)
 	}
 	AlertDialog.Builder(context)
 		.setTitle(R.string.tt_m3u_type)
 		.setView(box)
-		.setPositiveButton(R.string.tt_m3u_add) { _, _ ->
-			val u = url.text.toString().trim()
-			if (u.startsWith("http://", true) || u.startsWith("https://", true)) {
-				TtM3uTv.add(context, TtM3uList(name.text.toString().trim().ifBlank { u.substringAfter("://").substringBefore('/') }, u, epgValue(epg.text.toString())))
-			}
-		}
+		.setPositiveButton(R.string.tt_m3u_add) { _, _ -> addList(context, name.text.toString(), url.text.toString(), epg.text.toString()) }
 		.setNegativeButton(android.R.string.cancel, null)
 		.show()
+	url.requestFocus()
+}
+
+/** Alle http(s)-Adressen eines Felds (getrennt durch Leerzeichen, Komma, Semikolon oder Zeilenumbruch). */
+private fun addresses(text: String?): List<String> =
+	text.orEmpty().split(Regex("[\\s,;|]+")).map { it.trim() }
+		.filter { it.startsWith("http://", true) || it.startsWith("https://", true) }
+
+/**
+ * Liste anlegen. Im Adressfeld darf hinter der M3U-Adresse gleich die EPG-Adresse stehen; ein eigenes EPG-Feld hat
+ * Vorrang. EPG ist freiwillig.
+ */
+internal fun addList(context: Context, name: String?, urlField: String?, epgField: String?) {
+	val found = addresses(urlField)
+	val url = found.firstOrNull() ?: return
+	val epg = epgValue(epgField) ?: found.getOrNull(1)
+	val title = name?.trim().orEmpty().ifBlank { url.substringAfter("://").substringBefore('/') }
+	TtM3uTv.add(context, TtM3uList(title, url, epg))
 }
 
 /** Eingabefeld für die eigene EPG-Adresse (freiwillig). */
@@ -315,11 +330,7 @@ private class TtM3uWebEdit(private val context: Context) {
 			val form = String(body).split('&').mapNotNull { p -> p.split('=', limit = 2).takeIf { it.size == 2 }?.let { decode(it[0]) to decode(it[1]) } }.toMap()
 			when (action) {
 				"add" -> {
-					val url = form["url"].orEmpty().trim()
-					if (url.startsWith("http://", true) || url.startsWith("https://", true)) {
-						val name = form["name"].orEmpty().trim().ifBlank { url.substringAfter("://").substringBefore('/') }
-						TtM3uTv.add(context, TtM3uList(name, url, epgValue(form["epg"])))
-					}
+					addList(context, form["name"], form["url"], form["epg"])
 				}
 				"del" -> form["i"]?.toIntOrNull()?.let { TtM3uTv.remove(context, it) }
 				"epg" -> form["i"]?.toIntOrNull()?.let { i ->
@@ -347,7 +358,7 @@ ul{list-style:none;padding:0}li{background:#111827;border-radius:10px;padding:12
 .del{background:#374151;padding:8px 12px;margin-top:8px;font-size:14px}small{color:#9ca3af}
 </style></head><body><h1>Watchify ATV – TV-Listen (M3U)</h1>
 <form method="post" action="add"><input name="name" placeholder="Name (z. B. Meine Sender)">
-<input name="url" type="url" required placeholder="https://…/liste.m3u">
+<input name="url" type="text" inputmode="url" autocapitalize="off" autocorrect="off" required placeholder="M3U-Adresse (optional dahinter: EPG-Adresse)">
 <input name="epg" type="url" placeholder="EPG-Adresse (freiwillig – sonst die aus der Liste)"><button>Liste hinzufügen</button></form>
 <ul>$rows</ul><small>Die Änderungen erscheinen sofort auf dem Fernseher. Diese Seite funktioniert nur, solange dort „Listen verwalten“ offen ist.</small>
 </body></html>"""

@@ -774,6 +774,7 @@
     <string name="tt_m3u_add">Add</string>
     <string name="tt_m3u_delete_title">Delete list “%1$s”?</string>
     <string name="tt_m3u_delete">Delete</string>
+    <string name="tt_m3u_url_hint">M3U address – optionally followed by the EPG address (space)</string>
     <string name="tt_m3u_edit_hint">OK = edit</string>
     <string name="tt_m3u_epg_hint">EPG address (optional – otherwise the one from the list)</string>
     <string name="tt_m3u_epg_edit">Change EPG address</string>
