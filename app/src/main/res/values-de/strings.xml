@@ -763,7 +763,7 @@
     <string name="tt_pluto_list_hint">OK abspielen · ◀ ▶ Kategorien / Sender · Zurück beendet</string>
     <string name="tt_pluto_player_hint">▲ ▼ Sender wechseln · ◀ Senderliste + Programm · OK Info · 2× OK letzter Sender · Zurück zur Übersicht</string>
     <string name="tt_m3u_manage">TV-Listen verwalten</string>
-    <string name="tt_m3u_manage_hint">Eigene M3U-Listen – sie spielen direkt, ohne Jellyfin-Server. Das Programm kommt aus der EPG-Adresse der Liste oder einer eigenen. OK auf eine Liste = bearbeiten (Name, M3U, EPG) oder löschen.</string>
+    <string name="tt_m3u_manage_hint">Eigene M3U-Listen – sie spielen direkt, ohne Jellyfin-Server. Das Programm kommt aus der EPG-Adresse der Liste oder einer eigenen. OK auf eine Liste = bearbeiten (Name, M3U, EPG), verschieben oder löschen.</string>
     <string name="tt_m3u_type">Liste eintippen</string>
     <string name="tt_m3u_done">Fertig</string>
     <string name="tt_m3u_empty">Noch keine Liste. QR-Code mit dem Handy scannen oder „Liste eintippen“.</string>
@@ -783,6 +783,8 @@
     <string name="tt_m3u_label_name">Name</string>
     <string name="tt_m3u_label_url">M3U-Adresse</string>
     <string name="tt_m3u_label_epg">EPG-Adresse (freiwillig)</string>
+    <string name="tt_m3u_move_up">Nach oben</string>
+    <string name="tt_m3u_move_down">Nach unten</string>
     <string name="tt_m3u_save">Speichern</string>
     <string name="tt_free_unreachable">%1$s nicht erreichbar – Live TV ohne Server</string>
     <string name="tt_free_no_server">Kein Jellyfin-Server eingetragen</string>

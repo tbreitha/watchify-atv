@@ -267,13 +267,18 @@ private fun epgField(context: Context, value: String?) = EditText(context).apply
 internal fun epgValue(text: String?): String? =
 	text?.trim()?.takeIf { it.startsWith("http://", true) || it.startsWith("https://", true) }
 
-/** OK auf eine Liste: bearbeiten (Name, M3U, EPG) oder löschen. */
+/** OK auf eine Liste: bearbeiten (Name, M3U, EPG), nach oben/unten schieben oder löschen. */
 private fun editList(context: Context, list: TtM3uList, index: Int) {
+	val count = TtM3uTv.lists.value.size
+	val actions = buildList<Pair<String, () -> Unit>> {
+		add(context.getString(R.string.tt_m3u_edit) to { listDialog(context, list, index) })
+		if (index > 0) add(context.getString(R.string.tt_m3u_move_up) to { TtM3uTv.move(context, index, -1) })
+		if (index < count - 1) add(context.getString(R.string.tt_m3u_move_down) to { TtM3uTv.move(context, index, +1) })
+		add(context.getString(R.string.tt_m3u_delete) to { confirmDelete(context, list, index) })
+	}
 	AlertDialog.Builder(context)
 		.setTitle(list.name)
-		.setItems(arrayOf(context.getString(R.string.tt_m3u_edit), context.getString(R.string.tt_m3u_delete))) { _, which ->
-			if (which == 0) listDialog(context, list, index) else confirmDelete(context, list, index)
-		}
+		.setItems(actions.map { it.first }.toTypedArray()) { _, which -> actions[which].second() }
 		.setNegativeButton(android.R.string.cancel, null)
 		.show()
 }
@@ -337,6 +342,8 @@ private class TtM3uWebEdit(private val context: Context) {
 				"add" -> saveList(context, null, form["name"], form["url"], form["epg"])
 				"edit" -> form["i"]?.toIntOrNull()?.let { saveList(context, it, form["name"], form["url"], form["epg"]) }
 				"del" -> form["i"]?.toIntOrNull()?.let { TtM3uTv.remove(context, it) }
+				"up" -> form["i"]?.toIntOrNull()?.let { TtM3uTv.move(context, it, -1) }
+				"down" -> form["i"]?.toIntOrNull()?.let { TtM3uTv.move(context, it, +1) }
 			}
 			out.write("HTTP/1.1 303 See Other\r\nLocation: /$token/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
 			return
@@ -345,10 +352,11 @@ private class TtM3uWebEdit(private val context: Context) {
 	}
 
 	private fun page(): String {
+		val count = TtM3uTv.lists.value.size
 		val rows = TtM3uTv.lists.value.mapIndexed { i, l ->
 			"""<li><b>${esc(l.name)}</b><br><small>${esc(l.url)}</small><br><small>EPG: ${if (l.epg != null) esc(l.epg) else "aus der Liste"}</small>
 			<details><summary>Bearbeiten</summary><form method="post" action="edit"><input type="hidden" name="i" value="$i">${fields(l)}<button>Speichern</button></form></details>
-			<form method="post" action="del"><input type="hidden" name="i" value="$i"><button class="del">Löschen</button></form></li>"""
+			<div class="row">${if (i > 0) """<form method="post" action="up"><input type="hidden" name="i" value="$i"><button class="del">▲ Nach oben</button></form>""" else ""}${if (i < count - 1) """<form method="post" action="down"><input type="hidden" name="i" value="$i"><button class="del">▼ Nach unten</button></form>""" else ""}<form method="post" action="del"><input type="hidden" name="i" value="$i"><button class="del">Löschen</button></form></div></li>"""
 		}.joinToString("")
 		return """<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Watchify ATV – TV-Listen</title><style>
@@ -358,7 +366,7 @@ input{width:100%;box-sizing:border-box;padding:12px;margin:4px 0;border-radius:8
 button{padding:12px 18px;border:0;border-radius:8px;background:#f97316;color:#fff;font-size:16px;font-weight:600;margin-top:8px}
 ul{list-style:none;padding:0}li{background:#111827;border-radius:10px;padding:12px;margin:8px 0;word-break:break-all}
 li input{background:#0b1220}summary{margin-top:8px;color:#f97316;font-weight:600;cursor:pointer}
-.del{background:#374151;padding:8px 12px;font-size:14px}small{color:#9ca3af}
+.del{background:#374151;padding:8px 12px;font-size:14px}.row{display:flex;gap:8px;flex-wrap:wrap}small{color:#9ca3af}
 </style></head><body><h1>Watchify ATV – TV-Listen (M3U)</h1>
 <h2>Neue Liste</h2><form method="post" action="add">${fields(null)}<button>Liste hinzufügen</button></form>
 <h2>Vorhandene Listen</h2><ul>$rows</ul><small>Die Änderungen erscheinen sofort auf dem Fernseher. Diese Seite funktioniert nur, solange dort „Listen verwalten“ offen ist.</small>

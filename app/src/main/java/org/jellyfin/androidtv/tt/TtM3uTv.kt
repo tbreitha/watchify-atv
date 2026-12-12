@@ -82,6 +82,16 @@ object TtM3uTv : TtFastProvider {
 		save(context, _lists.value.mapIndexed { i, l -> if (i == index) list else l })
 	}
 
+	/** Liste um eine Stelle verschieben (delta -1 = nach oben, +1 = nach unten); bestimmt die Reihenfolge der Kategorien. */
+	fun move(context: Context, index: Int, delta: Int) {
+		init(context)
+		val l = _lists.value.toMutableList()
+		val to = index + delta
+		if (index !in l.indices || to !in l.indices) return
+		l.add(to, l.removeAt(index))
+		save(context, l)
+	}
+
 	fun remove(context: Context, index: Int) {
 		init(context)
 		save(context, _lists.value.filterIndexed { i, _ -> i != index })
