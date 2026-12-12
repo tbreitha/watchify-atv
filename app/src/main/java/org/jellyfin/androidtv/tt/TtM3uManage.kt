@@ -188,32 +188,52 @@ private fun qrCode(text: String, size: Int): ImageBitmap {
 	return Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888).asImageBitmap()
 }
 
-/** Name + Adresse mit der Bildschirmtastatur eintippen. */
-private fun typeList(context: Context) {
+/** Neue Liste eintippen: Name, M3U-Adresse und (freiwillig) EPG-Adresse in drei eigenen Feldern. */
+private fun typeList(context: Context) = listDialog(context, null, -1)
+
+/**
+ * Dialog zum Anlegen (list == null) oder Bearbeiten einer Liste. Drei Zeilen untereinander: Name, M3U-Adresse, EPG-Adresse.
+ */
+private fun listDialog(context: Context, list: TtM3uList?, index: Int) {
 	val pad = (16 * context.resources.displayMetrics.density).toInt()
-	val name = EditText(context).apply { hint = context.getString(R.string.tt_m3u_name_hint); setSingleLine() }
+	val name = EditText(context).apply {
+		hint = context.getString(R.string.tt_m3u_name_hint)
+		setSingleLine()
+		setText(list?.name.orEmpty())
+	}
 	val url = EditText(context).apply {
 		hint = context.getString(R.string.tt_m3u_url_hint)
 		setSingleLine()
 		inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+		setText(list?.url.orEmpty())
 	}
-	val epg = epgField(context, null)
+	val epg = epgField(context, list?.epg)
 	val box = LinearLayout(context).apply {
 		orientation = LinearLayout.VERTICAL
 		setPadding(pad, pad / 2, pad, 0)
-		// Adresse zuerst (bekommt den Fokus): dort lässt sich auch alles auf einmal eingeben, z. B. mit der Tastatur
-		// der Fernbedienungs-App am Handy – „M3U-Adresse EPG-Adresse“
-		addView(url)
-		addView(epg)
+		// kleine Überschrift über jeder Zeile – der Hinweistext im Feld verschwindet, sobald etwas drinsteht
+		fun label(res: Int) = addView(android.widget.TextView(context).apply {
+			setText(res)
+			textSize = 13f
+			alpha = 0.7f
+			setPadding(pad / 4, pad / 2, 0, 0)
+		})
+		label(R.string.tt_m3u_label_name)
 		addView(name)
+		label(R.string.tt_m3u_label_url)
+		addView(url)
+		label(R.string.tt_m3u_label_epg)
+		addView(epg)
 	}
 	AlertDialog.Builder(context)
-		.setTitle(R.string.tt_m3u_type)
+		.setTitle(if (list == null) context.getString(R.string.tt_m3u_type) else context.getString(R.string.tt_m3u_edit_title, list.name))
 		.setView(box)
-		.setPositiveButton(R.string.tt_m3u_add) { _, _ -> addList(context, name.text.toString(), url.text.toString(), epg.text.toString()) }
+		.setPositiveButton(if (list == null) R.string.tt_m3u_add else R.string.tt_m3u_save) { _, _ ->
+			saveList(context, if (list == null) null else index, name.text.toString(), url.text.toString(), epg.text.toString())
+		}
 		.setNegativeButton(android.R.string.cancel, null)
 		.show()
-	url.requestFocus()
+	name.requestFocus()
 }
 
 /** Alle http(s)-Adressen eines Felds (getrennt durch Leerzeichen, Komma, Semikolon oder Zeilenumbruch). */
@@ -222,15 +242,17 @@ private fun addresses(text: String?): List<String> =
 		.filter { it.startsWith("http://", true) || it.startsWith("https://", true) }
 
 /**
- * Liste anlegen. Im Adressfeld darf hinter der M3U-Adresse gleich die EPG-Adresse stehen; ein eigenes EPG-Feld hat
- * Vorrang. EPG ist freiwillig.
+ * Liste anlegen (index == null) oder ändern. Name und EPG sind freiwillig; ohne Name steht der Rechnername der Adresse da.
+ * Stehen im M3U-Feld versehentlich zwei Adressen und ist das EPG-Feld leer, wird die zweite als EPG-Adresse genommen.
  */
-internal fun addList(context: Context, name: String?, urlField: String?, epgField: String?) {
+internal fun saveList(context: Context, index: Int?, name: String?, urlField: String?, epgField: String?) {
 	val found = addresses(urlField)
 	val url = found.firstOrNull() ?: return
 	val epg = epgValue(epgField) ?: found.getOrNull(1)
 	val title = name?.trim().orEmpty().ifBlank { url.substringAfter("://").substringBefore('/') }
-	TtM3uTv.add(context, TtM3uList(title, url, epg))
+	val list = TtM3uList(title, url, epg)
+	if (index == null) TtM3uTv.add(context, list)
+	else if (index in TtM3uTv.lists.value.indices) TtM3uTv.update(context, index, list)
 }
 
 /** Eingabefeld für die eigene EPG-Adresse (freiwillig). */
@@ -245,30 +267,13 @@ private fun epgField(context: Context, value: String?) = EditText(context).apply
 internal fun epgValue(text: String?): String? =
 	text?.trim()?.takeIf { it.startsWith("http://", true) || it.startsWith("https://", true) }
 
-/** OK auf eine Liste: EPG-Adresse ändern oder löschen. */
+/** OK auf eine Liste: bearbeiten (Name, M3U, EPG) oder löschen. */
 private fun editList(context: Context, list: TtM3uList, index: Int) {
 	AlertDialog.Builder(context)
 		.setTitle(list.name)
-		.setItems(arrayOf(context.getString(R.string.tt_m3u_epg_edit), context.getString(R.string.tt_m3u_delete))) { _, which ->
-			if (which == 0) editEpg(context, list, index) else confirmDelete(context, list, index)
+		.setItems(arrayOf(context.getString(R.string.tt_m3u_edit), context.getString(R.string.tt_m3u_delete))) { _, which ->
+			if (which == 0) listDialog(context, list, index) else confirmDelete(context, list, index)
 		}
-		.setNegativeButton(android.R.string.cancel, null)
-		.show()
-}
-
-private fun editEpg(context: Context, list: TtM3uList, index: Int) {
-	val pad = (16 * context.resources.displayMetrics.density).toInt()
-	val epg = epgField(context, list.epg)
-	val box = LinearLayout(context).apply {
-		orientation = LinearLayout.VERTICAL
-		setPadding(pad, pad / 2, pad, 0)
-		addView(epg)
-	}
-	AlertDialog.Builder(context)
-		.setTitle(context.getString(R.string.tt_m3u_epg_title, list.name))
-		.setMessage(R.string.tt_m3u_epg_explain)
-		.setView(box)
-		.setPositiveButton(R.string.tt_m3u_save) { _, _ -> TtM3uTv.update(context, index, list.copy(epg = epgValue(epg.text.toString()))) }
 		.setNegativeButton(android.R.string.cancel, null)
 		.show()
 }
@@ -329,13 +334,9 @@ private class TtM3uWebEdit(private val context: Context) {
 		if (method == "POST") {
 			val form = String(body).split('&').mapNotNull { p -> p.split('=', limit = 2).takeIf { it.size == 2 }?.let { decode(it[0]) to decode(it[1]) } }.toMap()
 			when (action) {
-				"add" -> {
-					addList(context, form["name"], form["url"], form["epg"])
-				}
+				"add" -> saveList(context, null, form["name"], form["url"], form["epg"])
+				"edit" -> form["i"]?.toIntOrNull()?.let { saveList(context, it, form["name"], form["url"], form["epg"]) }
 				"del" -> form["i"]?.toIntOrNull()?.let { TtM3uTv.remove(context, it) }
-				"epg" -> form["i"]?.toIntOrNull()?.let { i ->
-					TtM3uTv.lists.value.getOrNull(i)?.let { TtM3uTv.update(context, i, it.copy(epg = epgValue(form["epg"]))) }
-				}
 			}
 			out.write("HTTP/1.1 303 See Other\r\nLocation: /$token/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
 			return
@@ -345,24 +346,30 @@ private class TtM3uWebEdit(private val context: Context) {
 
 	private fun page(): String {
 		val rows = TtM3uTv.lists.value.mapIndexed { i, l ->
-			"""<li><b>${esc(l.name)}</b><br><small>${esc(l.url)}</small>
-			<form method="post" action="epg"><input type="hidden" name="i" value="$i"><input name="epg" type="url" value="${esc(l.epg.orEmpty())}" placeholder="EPG-Adresse (leer = die aus der Liste)"><button class="del">EPG speichern</button></form>
+			"""<li><b>${esc(l.name)}</b><br><small>${esc(l.url)}</small><br><small>EPG: ${if (l.epg != null) esc(l.epg) else "aus der Liste"}</small>
+			<details><summary>Bearbeiten</summary><form method="post" action="edit"><input type="hidden" name="i" value="$i">${fields(l)}<button>Speichern</button></form></details>
 			<form method="post" action="del"><input type="hidden" name="i" value="$i"><button class="del">Löschen</button></form></li>"""
 		}.joinToString("")
 		return """<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Watchify ATV – TV-Listen</title><style>
 body{font-family:system-ui,sans-serif;background:#0b1220;color:#e5e7eb;margin:0;padding:18px;max-width:640px}
-h1{font-size:20px;margin:0 0 12px}input{width:100%;box-sizing:border-box;padding:12px;margin:6px 0;border-radius:8px;border:1px solid #374151;background:#111827;color:#fff;font-size:16px}
-button{padding:12px 18px;border:0;border-radius:8px;background:#f97316;color:#fff;font-size:16px;font-weight:600}
+h1{font-size:20px;margin:0 0 12px}h2{font-size:17px;margin:18px 0 6px}label{display:block;font-size:14px;color:#9ca3af;margin-top:8px}
+input{width:100%;box-sizing:border-box;padding:12px;margin:4px 0;border-radius:8px;border:1px solid #374151;background:#111827;color:#fff;font-size:16px}
+button{padding:12px 18px;border:0;border-radius:8px;background:#f97316;color:#fff;font-size:16px;font-weight:600;margin-top:8px}
 ul{list-style:none;padding:0}li{background:#111827;border-radius:10px;padding:12px;margin:8px 0;word-break:break-all}
-.del{background:#374151;padding:8px 12px;margin-top:8px;font-size:14px}small{color:#9ca3af}
+li input{background:#0b1220}summary{margin-top:8px;color:#f97316;font-weight:600;cursor:pointer}
+.del{background:#374151;padding:8px 12px;font-size:14px}small{color:#9ca3af}
 </style></head><body><h1>Watchify ATV – TV-Listen (M3U)</h1>
-<form method="post" action="add"><input name="name" placeholder="Name (z. B. Meine Sender)">
-<input name="url" type="text" inputmode="url" autocapitalize="off" autocorrect="off" required placeholder="M3U-Adresse (optional dahinter: EPG-Adresse)">
-<input name="epg" type="url" placeholder="EPG-Adresse (freiwillig – sonst die aus der Liste)"><button>Liste hinzufügen</button></form>
-<ul>$rows</ul><small>Die Änderungen erscheinen sofort auf dem Fernseher. Diese Seite funktioniert nur, solange dort „Listen verwalten“ offen ist.</small>
+<h2>Neue Liste</h2><form method="post" action="add">${fields(null)}<button>Liste hinzufügen</button></form>
+<h2>Vorhandene Listen</h2><ul>$rows</ul><small>Die Änderungen erscheinen sofort auf dem Fernseher. Diese Seite funktioniert nur, solange dort „Listen verwalten“ offen ist.</small>
 </body></html>"""
 	}
+
+	/** Drei Zeilen: Name, M3U-Adresse (Pflicht), EPG-Adresse (freiwillig) – leer oder mit den Werten einer Liste. */
+	private fun fields(l: TtM3uList?): String = """
+<label>Name</label><input name="name" value="${esc(l?.name.orEmpty())}" placeholder="z. B. Meine Sender (freiwillig)">
+<label>M3U-Adresse</label><input name="url" type="url" inputmode="url" autocapitalize="off" autocorrect="off" required value="${esc(l?.url.orEmpty())}" placeholder="https://…/liste.m3u">
+<label>EPG-Adresse (freiwillig)</label><input name="epg" type="url" inputmode="url" autocapitalize="off" autocorrect="off" value="${esc(l?.epg.orEmpty())}" placeholder="leer = die EPG-Adresse aus der Liste">"""
 
 	private fun respond(out: java.io.OutputStream, status: String, type: String, text: String) {
 		val bytes = text.toByteArray()
