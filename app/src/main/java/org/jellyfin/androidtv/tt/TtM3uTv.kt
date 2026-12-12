@@ -26,7 +26,8 @@ import java.time.format.DateTimeFormatter
 import java.util.zip.GZIPInputStream
 
 /** Eigene M3U-Liste (Name + Adresse). */
-data class TtM3uList(val name: String, val url: String)
+/** Eigene Liste; [epg] = eigene EPG-Adresse (statt der aus dem Listenkopf), leer = die aus der Liste. */
+data class TtM3uList(val name: String, val url: String, val epg: String? = null)
 
 /**
  * Tuner-Tags: reiner IPTV-Player – eigene M3U-Listen ohne Jellyfin-Server (wie „TV-Listen (M3U)“ in der
@@ -75,6 +76,12 @@ object TtM3uTv : TtFastProvider {
 		save(context, _lists.value + list)
 	}
 
+	/** Liste ändern (z. B. eigene EPG-Adresse). */
+	fun update(context: Context, index: Int, list: TtM3uList) {
+		init(context)
+		save(context, _lists.value.mapIndexed { i, l -> if (i == index) list else l })
+	}
+
 	fun remove(context: Context, index: Int) {
 		init(context)
 		save(context, _lists.value.filterIndexed { i, _ -> i != index })
@@ -84,13 +91,13 @@ object TtM3uTv : TtFastProvider {
 		val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null) ?: return emptyList()
 		return runCatching {
 			val array = JSONArray(raw)
-			(0 until array.length()).map { i -> array.getJSONObject(i).let { TtM3uList(it.getString("name"), it.getString("url")) } }
+			(0 until array.length()).map { i -> array.getJSONObject(i).let { TtM3uList(it.getString("name"), it.getString("url"), it.optString("epg").ifBlank { null }) } }
 		}.getOrDefault(emptyList())
 	}
 
 	private fun save(context: Context, lists: List<TtM3uList>) {
 		val array = JSONArray()
-		lists.forEach { array.put(JSONObject().put("name", it.name).put("url", it.url)) }
+		lists.forEach { array.put(JSONObject().put("name", it.name).put("url", it.url).put("epg", it.epg ?: "")) }
 		context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, array.toString()).apply()
 		_lists.value = lists
 	}
@@ -107,7 +114,9 @@ object TtM3uTv : TtFastProvider {
 			runCatching {
 				val text = String(download(list.url, MAX_LIST_BYTES), Charsets.UTF_8)
 				val channels = parse(text)
-				val epg = loadEpg(epgUrls(text), channels)
+				// eigene EPG-Adresse hat Vorrang vor der aus dem Listenkopf
+				val epgSources = list.epg?.trim()?.takeIf { it.isNotEmpty() }?.let { listOf(it) } ?: epgUrls(text)
+				val epg = loadEpg(epgSources, channels)
 				for (c in channels) {
 					// mehrere Listen: Listenname vor der Gruppe, damit gleich benannte Gruppen getrennt bleiben
 					val group = c.group ?: "Alle Sender"
@@ -220,12 +229,13 @@ object TtM3uTv : TtFastProvider {
 
 	/**
 	 * Programm je Stream-Adresse. Die Datei (oft gepackt, > 10 MB) wird beim Lesen zerlegt; behalten werden nur die
-	 * Sender der Liste und jetzt −2 h … +24 h. Ergebnis 6 h zwischengespeichert.
+	 * Sender der Liste und jetzt −2 h … +24 h. Ergebnis 6 h zwischengespeichert. Ist die Quelle nicht erreichbar oder
+	 * liefert sie nichts (z. B. Dienst ausgefallen), bleibt das zuletzt geladene Programm stehen, egal wie alt.
 	 */
 	private fun loadEpg(epgUrls: List<String>, channels: List<Entry>): Map<String, List<PlutoProgramme>> {
 		if (epgUrls.isEmpty() || channels.isEmpty()) return emptyMap()
 		val cache = appContext?.let { cacheFile(it, epgUrls, channels) }
-		cache?.let { readCache(it) }?.let { return it }
+		cache?.let { readCache(it, EPG_CACHE_MS) }?.let { return it }
 		val now = System.currentTimeMillis()
 		val byId = HashMap<String, MutableList<PlutoProgramme>>()
 		val names = HashMap<String, String>()
@@ -244,6 +254,14 @@ object TtM3uTv : TtFastProvider {
 			byId[id]?.let { list -> result[c.url] = list.sortedBy { it.start } }
 		}
 		Log.i(LOG_TAG, "EPG: ${result.size} von ${channels.size} Sendern mit Programm")
+		if (result.isEmpty()) {
+			// Quelle ausgefallen: älteres Programm weiter zeigen, statt alles leer zu lassen
+			cache?.let { readCache(it, Long.MAX_VALUE) }?.let {
+				Log.w(LOG_TAG, "EPG-Quelle liefert nichts – zeige zwischengespeichertes Programm")
+				return it
+			}
+			return result
+		}
 		cache?.let { writeCache(it, result) }
 		return result
 	}
@@ -312,8 +330,8 @@ object TtM3uTv : TtFastProvider {
 		return File(File(context.cacheDir, "tt-m3u-epg").apply { mkdirs() }, sha1(key) + ".json")
 	}
 
-	private fun readCache(file: File): Map<String, List<PlutoProgramme>>? = runCatching {
-		if (!file.exists() || System.currentTimeMillis() - file.lastModified() > EPG_CACHE_MS) return null
+	private fun readCache(file: File, maxAge: Long): Map<String, List<PlutoProgramme>>? = runCatching {
+		if (!file.exists() || System.currentTimeMillis() - file.lastModified() > maxAge) return null
 		val root = JSONObject(file.readText())
 		root.keys().asSequence().associateWith { url ->
 			val array = root.getJSONArray(url)

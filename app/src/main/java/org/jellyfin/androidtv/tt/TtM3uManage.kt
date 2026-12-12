@@ -143,7 +143,7 @@ private fun TtM3uManage(lists: List<TtM3uList>, canClose: Boolean, onClose: () -
 							.onPreviewKeyEvent { e ->
 								val code = e.nativeKeyEvent.keyCode
 								if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER) {
-									if (e.type == KeyEventType.KeyUp) confirmDelete(context, list, index)
+									if (e.type == KeyEventType.KeyUp) editList(context, list, index)
 									true
 								} else false
 							}
@@ -156,8 +156,12 @@ private fun TtM3uManage(lists: List<TtM3uList>, canClose: Boolean, onClose: () -
 						Column(Modifier.weight(1f)) {
 							Text(list.name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
 							Text(list.url, color = Grau, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+							Text(
+								list.epg?.let { stringResource(R.string.tt_m3u_epg_own, it) } ?: stringResource(R.string.tt_m3u_epg_from_list),
+								color = Grau, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+							)
 						}
-						if (focused) Text(stringResource(R.string.tt_m3u_delete_hint), color = Grau, fontSize = 13.sp)
+						if (focused) Text(stringResource(R.string.tt_m3u_edit_hint), color = Grau, fontSize = 13.sp)
 					}
 				}
 			}
@@ -193,11 +197,13 @@ private fun typeList(context: Context) {
 		setSingleLine()
 		inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
 	}
+	val epg = epgField(context, null)
 	val box = LinearLayout(context).apply {
 		orientation = LinearLayout.VERTICAL
 		setPadding(pad, pad / 2, pad, 0)
 		addView(name)
 		addView(url)
+		addView(epg)
 	}
 	AlertDialog.Builder(context)
 		.setTitle(R.string.tt_m3u_type)
@@ -205,9 +211,49 @@ private fun typeList(context: Context) {
 		.setPositiveButton(R.string.tt_m3u_add) { _, _ ->
 			val u = url.text.toString().trim()
 			if (u.startsWith("http://", true) || u.startsWith("https://", true)) {
-				TtM3uTv.add(context, TtM3uList(name.text.toString().trim().ifBlank { u.substringAfter("://").substringBefore('/') }, u))
+				TtM3uTv.add(context, TtM3uList(name.text.toString().trim().ifBlank { u.substringAfter("://").substringBefore('/') }, u, epgValue(epg.text.toString())))
 			}
 		}
+		.setNegativeButton(android.R.string.cancel, null)
+		.show()
+}
+
+/** Eingabefeld für die eigene EPG-Adresse (freiwillig). */
+private fun epgField(context: Context, value: String?) = EditText(context).apply {
+	hint = context.getString(R.string.tt_m3u_epg_hint)
+	setSingleLine()
+	inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+	setText(value.orEmpty())
+}
+
+/** Nur http(s)-Adressen gelten als eigene EPG-Adresse; leer = die aus der Liste. */
+internal fun epgValue(text: String?): String? =
+	text?.trim()?.takeIf { it.startsWith("http://", true) || it.startsWith("https://", true) }
+
+/** OK auf eine Liste: EPG-Adresse ändern oder löschen. */
+private fun editList(context: Context, list: TtM3uList, index: Int) {
+	AlertDialog.Builder(context)
+		.setTitle(list.name)
+		.setItems(arrayOf(context.getString(R.string.tt_m3u_epg_edit), context.getString(R.string.tt_m3u_delete))) { _, which ->
+			if (which == 0) editEpg(context, list, index) else confirmDelete(context, list, index)
+		}
+		.setNegativeButton(android.R.string.cancel, null)
+		.show()
+}
+
+private fun editEpg(context: Context, list: TtM3uList, index: Int) {
+	val pad = (16 * context.resources.displayMetrics.density).toInt()
+	val epg = epgField(context, list.epg)
+	val box = LinearLayout(context).apply {
+		orientation = LinearLayout.VERTICAL
+		setPadding(pad, pad / 2, pad, 0)
+		addView(epg)
+	}
+	AlertDialog.Builder(context)
+		.setTitle(context.getString(R.string.tt_m3u_epg_title, list.name))
+		.setMessage(R.string.tt_m3u_epg_explain)
+		.setView(box)
+		.setPositiveButton(R.string.tt_m3u_save) { _, _ -> TtM3uTv.update(context, index, list.copy(epg = epgValue(epg.text.toString()))) }
 		.setNegativeButton(android.R.string.cancel, null)
 		.show()
 }
@@ -272,10 +318,13 @@ private class TtM3uWebEdit(private val context: Context) {
 					val url = form["url"].orEmpty().trim()
 					if (url.startsWith("http://", true) || url.startsWith("https://", true)) {
 						val name = form["name"].orEmpty().trim().ifBlank { url.substringAfter("://").substringBefore('/') }
-						TtM3uTv.add(context, TtM3uList(name, url))
+						TtM3uTv.add(context, TtM3uList(name, url, epgValue(form["epg"])))
 					}
 				}
 				"del" -> form["i"]?.toIntOrNull()?.let { TtM3uTv.remove(context, it) }
+				"epg" -> form["i"]?.toIntOrNull()?.let { i ->
+					TtM3uTv.lists.value.getOrNull(i)?.let { TtM3uTv.update(context, i, it.copy(epg = epgValue(form["epg"]))) }
+				}
 			}
 			out.write("HTTP/1.1 303 See Other\r\nLocation: /$token/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
 			return
@@ -286,6 +335,7 @@ private class TtM3uWebEdit(private val context: Context) {
 	private fun page(): String {
 		val rows = TtM3uTv.lists.value.mapIndexed { i, l ->
 			"""<li><b>${esc(l.name)}</b><br><small>${esc(l.url)}</small>
+			<form method="post" action="epg"><input type="hidden" name="i" value="$i"><input name="epg" type="url" value="${esc(l.epg.orEmpty())}" placeholder="EPG-Adresse (leer = die aus der Liste)"><button class="del">EPG speichern</button></form>
 			<form method="post" action="del"><input type="hidden" name="i" value="$i"><button class="del">Löschen</button></form></li>"""
 		}.joinToString("")
 		return """<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -297,7 +347,8 @@ ul{list-style:none;padding:0}li{background:#111827;border-radius:10px;padding:12
 .del{background:#374151;padding:8px 12px;margin-top:8px;font-size:14px}small{color:#9ca3af}
 </style></head><body><h1>Watchify ATV – TV-Listen (M3U)</h1>
 <form method="post" action="add"><input name="name" placeholder="Name (z. B. Meine Sender)">
-<input name="url" type="url" required placeholder="https://…/liste.m3u"><button>Liste hinzufügen</button></form>
+<input name="url" type="url" required placeholder="https://…/liste.m3u">
+<input name="epg" type="url" placeholder="EPG-Adresse (freiwillig – sonst die aus der Liste)"><button>Liste hinzufügen</button></form>
 <ul>$rows</ul><small>Die Änderungen erscheinen sofort auf dem Fernseher. Diese Seite funktioniert nur, solange dort „Listen verwalten“ offen ist.</small>
 </body></html>"""
 	}

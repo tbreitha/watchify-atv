@@ -763,7 +763,7 @@
     <string name="tt_pluto_list_hint">OK play · ◀ ▶ categories / channels · Back exit</string>
     <string name="tt_pluto_player_hint">▲ ▼ switch channel · ◀ channel list + guide · OK info · 2× OK last channel · Back overview</string>
     <string name="tt_m3u_manage">Manage TV lists</string>
-    <string name="tt_m3u_manage_hint">Your own M3U lists – they play directly, without a Jellyfin server. The guide comes from the list\'s EPG address.</string>
+    <string name="tt_m3u_manage_hint">Your own M3U lists – they play directly, without a Jellyfin server. The guide comes from the list\'s EPG address or your own one (OK on the list).</string>
     <string name="tt_m3u_type">Type a list</string>
     <string name="tt_m3u_done">Done</string>
     <string name="tt_m3u_empty">No list yet. Scan the QR code with your phone or choose “Type a list”.</string>
@@ -774,6 +774,14 @@
     <string name="tt_m3u_add">Add</string>
     <string name="tt_m3u_delete_title">Delete list “%1$s”?</string>
     <string name="tt_m3u_delete">Delete</string>
+    <string name="tt_m3u_edit_hint">OK = edit</string>
+    <string name="tt_m3u_epg_hint">EPG address (optional – otherwise the one from the list)</string>
+    <string name="tt_m3u_epg_edit">Change EPG address</string>
+    <string name="tt_m3u_epg_title">EPG address for “%1$s”</string>
+    <string name="tt_m3u_epg_explain">Your own XMLTV address (also .gz). Leave empty to use the EPG address from the list.</string>
+    <string name="tt_m3u_epg_own">EPG: %1$s</string>
+    <string name="tt_m3u_epg_from_list">EPG: from the list</string>
+    <string name="tt_m3u_save">Save</string>
     <string name="tt_free_unreachable">%1$s not reachable – live TV without server</string>
     <string name="tt_free_no_server">No Jellyfin server set up</string>
     <string name="tt_free_reconnect">Reconnect</string>
