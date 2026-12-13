@@ -49,6 +49,10 @@ interface TtFastProvider {
 
 	/** Art des Streams für den Player (null = am Inhalt erkennen lassen). Die festen Angebote liefern HLS. */
 	fun mimeType(url: String): String? = androidx.media3.common.MimeTypes.APPLICATION_M3U8
+
+	/** User-Agent bzw. Stream-Art für einen bestimmten Sender (Favoriten mischen Angebote). */
+	fun userAgentFor(channelId: String): String = userAgent
+	fun mimeTypeFor(channelId: String, url: String): String? = mimeType(url)
 }
 
 /** Kleine Helfer für die Abrufe der Anbieter. */

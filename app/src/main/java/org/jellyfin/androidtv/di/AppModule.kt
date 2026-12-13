@@ -117,7 +117,18 @@ val appModule = module {
 
 		@OptIn(ExperimentalCoilApi::class)
 		OkHttpNetworkFetcherFactory(
-			callFactory = { okHttpFactory.createClient(httpClientOptions) },
+			// Tuner-Tags: eigener User-Agent für Bilder (Senderlogos von Wikimedia u. a. sperren den Standard „okhttp/…“ mit 403)
+			callFactory = {
+				okHttpFactory.createClient(httpClientOptions).newBuilder()
+					.addInterceptor { chain ->
+						val request = chain.request()
+						chain.proceed(
+							if (request.header("User-Agent") != null) request
+							else request.newBuilder().header("User-Agent", "Watchify-ATV/${BuildConfig.VERSION_NAME} (Android TV; +https://github.com/tbreitha/watchify-atv)").build()
+						)
+					}
+					.build()
+			},
 			connectivityChecker = ::createCoilConnectivityChecker,
 		)
 	}

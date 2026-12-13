@@ -17,7 +17,10 @@ Sister projects: [Watchify for Android Auto](https://github.com/tbreitha/watchif
 - **EPG / TV guide** from the playlist's XMLTV address (`url-tvg` / `x-tvg-url`, also `.xml.gz`) or from a separate
   EPG address you enter yourself.
 - Add a playlist by scanning a **QR code** with your phone (a small web page served by the TV) or type it in with the
-  remote – playlist and EPG address can go into the same field.
+  remote – separate fields for name, playlist address and (optional) EPG address.
+- Edit playlists (name, M3U, EPG), change their order, **back up and restore** all playlists and favourites as a file.
+- **Favourites and recently watched** across all sources (own playlists, Pluto TV, Samsung TV Plus, Rakuten TV) –
+  hold OK on a channel to add it.
 - Channel list and guide over the running picture, programme details, last-channel button (double OK).
 - Free streaming channels from **Pluto TV, Samsung TV Plus and Rakuten TV** built in.
 - The app ships **no channel lists** of its own – it plays what you add.
@@ -62,11 +65,15 @@ Wird **neben** der offiziellen App installiert (eigene App-Kennung `de.koweco.je
   Kategorien, die Sender erscheinen mit Logo, Nummer, laufender Sendung, Fortschritt und nächster Sendung.
 - **Programm (EPG)** aus der in der Liste angegebenen XMLTV-Adresse (`url-tvg` bzw. `x-tvg-url`, auch gepackt als `.gz`)
   – oder aus einer **eigenen EPG-Adresse**, falls die Liste keine mitbringt oder deren EPG gerade nicht geht
-  (OK auf die Liste unter „TV-Listen verwalten“).
+  (bei der Liste unter „TV-Listen verwalten“ eintragen).
 - **Liste eintragen ohne Tipperei:** QR-Code mit dem Handy scannen – es öffnet sich eine kleine Seite, die direkt vom
-  Fernseher kommt; dort Adresse (und optional EPG-Adresse) einfügen, fertig. Am Fernseher geht es auch: M3U-Adresse und
-  optional dahinter die EPG-Adresse in **ein** Feld, getrennt durch Leerzeichen – so reicht die Handy-Tastatur.
-- Mehrere Listen gleichzeitig; verwalten über „TV-Listen verwalten“ am Ende der Kategorien.
+  Fernseher kommt; dort Name, M3U-Adresse und optional die EPG-Adresse in je eine Zeile einfügen, fertig. Am Fernseher
+  geht es genauso mit drei Feldern (Name, M3U, EPG).
+- Mehrere Listen gleichzeitig; verwalten über „TV-Listen verwalten“ am Ende der Kategorien: **OK auf eine Liste** =
+  bearbeiten (Name, M3U, EPG), **nach oben / nach unten** verschieben (bestimmt die Reihenfolge der Kategorien) oder
+  löschen – am Fernseher und auf der Handy-Seite.
+- **Sichern / Wiederherstellen:** Auf der Handy-Seite lassen sich alle TV-Listen samt Favoriten als Datei herunterladen
+  und wieder einspielen (ergänzen oder ersetzen) – z. B. für einen zweiten Fernseher oder nach einer Neuinstallation.
 - Die App bringt **keine eigenen Senderlisten** mit – sie spielt nur ab, was man selbst einträgt.
 
 ### Kostenlose Sender
@@ -76,6 +83,13 @@ Wird **neben** der offiziellen App installiert (eigene App-Kennung `de.koweco.je
 - **Pluto TV**, **Samsung TV Plus** und **Rakuten TV** haben je einen eigenen Knopf in der oberen Leiste:
   Kategorien links (eigenes Symbol je Kategorie), Sender rechts mit Logo, laufender Sendung, Restzeit und Fortschritt.
   Die Streams kommen direkt vom Anbieter.
+
+### Favoriten und zuletzt gesehen
+
+- Eigener Knopf **„Favoriten“** (Stern) in der oberen Leiste: oben die Favoriten, darunter die zuletzt gesehenen Sender
+  – gemischt aus TV-Listen, Pluto TV, Samsung TV Plus und Rakuten TV, jeweils mit laufendem Programm.
+- **OK lang drücken** (oder die Menü-Taste) auf einem Sender – in der Liste oder beim Schauen – nimmt ihn in die
+  Favoriten auf bzw. wieder heraus; Favoriten tragen einen ★.
 
 ### Fernsehen wie beim Receiver – auch bei TV-Listen und den kostenlosen Sendern
 
@@ -115,8 +129,8 @@ Wird **neben** der offiziellen App installiert (eigene App-Kennung `de.koweco.je
 - Einen Server kann man jederzeit später eintragen – ab dem nächsten Start geht es dann wieder mit ihm los.
 
 ### Sonstiges
-- Obere Leiste mit farbigen Symbolkacheln (Startseite, Suche, Live TV, Multiview, TV-Listen, Pluto TV, Samsung TV Plus,
-  Rakuten TV); der Name erscheint beim Markieren, das gerade offene Angebot hat einen orangen Strich.
+- Obere Leiste mit farbigen Symbolkacheln (Startseite, Suche, Live TV, Multiview, TV-Listen, Favoriten, Pluto TV,
+  Samsung TV Plus, Rakuten TV); der Name erscheint beim Markieren, das gerade offene Angebot hat einen orangen Strich.
 - Wechselnde Film- und Serien-Hintergründe, wenn ein Element kein eigenes Hintergrundbild hat.
 - **Update-Funktion:** sucht beim Start (höchstens alle 12 Stunden) und unter Einstellungen → „Nach Updates suchen“
   in den [Releases](https://github.com/tbreitha/watchify-atv/releases) nach einer neueren Version.

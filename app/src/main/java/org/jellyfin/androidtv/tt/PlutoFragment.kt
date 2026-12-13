@@ -31,6 +31,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -135,12 +136,18 @@ class SamsungFragment : FastFragment(TtSamsungTv, MainToolbarActiveButton.Samsun
 /** Tuner-Tags: Rakuten TV – gleicher Bildschirm wie Pluto TV. */
 class RakutenFragment : FastFragment(TtRakutenTv, MainToolbarActiveButton.Rakuten)
 
+/** Tuner-Tags: Favoriten und zuletzt gesehene Sender aller Angebote. */
+class FavoritesFragment : FastFragment(TtFavoritesTv, MainToolbarActiveButton.Favorites)
+
 /**
  * Senderbildschirm eines Angebots. [toolbar] ist die obere Leiste (mit Jellyfin: Hauptleiste; ohne Server: eigene
  * Leiste); [onManage] zeigt unter den Kategorien einen Eintrag „Listen verwalten“ (eigene M3U-Listen).
  */
 @Composable
 internal fun PlutoScreen(provider: TtFastProvider, toolbar: @Composable () -> Unit, onManage: (() -> Unit)? = null) {
+	val appContext = LocalContext.current
+	remember { TtFavorites.init(appContext) }
+	val favorites by TtFavorites.favorites.collectAsState()
 	var channels by remember { mutableStateOf<List<PlutoChannel>?>(null) }
 	var failed by remember { mutableStateOf(false) }
 	var loadTick by remember { mutableIntStateOf(0) }
@@ -153,6 +160,7 @@ internal fun PlutoScreen(provider: TtFastProvider, toolbar: @Composable () -> Un
 		val before = playing ?: lastClosed
 		if (before != null && before.channelId != next.channelId) previous = before
 		playing = next
+		TtFavorites.played(provider, next.channelId)
 	}
 	var selectedCategory by remember { mutableIntStateOf(0) }
 	// Sender, auf den nach dem Verlassen des Players der Fokus zurückgeht
@@ -164,10 +172,11 @@ internal fun PlutoScreen(provider: TtFastProvider, toolbar: @Composable () -> Un
 
 	// Senderliste + Programm laden; danach alle 2 Stunden nachladen (das Programm reicht 3 Stunden) – auch während
 	// ein Pluto-Sender läuft, damit Infoeinblendung und Liste aktuell bleiben
-	LaunchedEffect(loadTick) {
+	// Favoriten-Bildschirm: nach dem Hinzufügen/Entfernen eines Favoriten neu zusammenstellen
+	LaunchedEffect(loadTick, if (provider === TtFavoritesTv) favorites else Unit) {
 		while (true) {
 			runCatching { provider.load() }
-				.onSuccess { channels = it; failed = false }
+				.onSuccess { channels = it; failed = false; TtFavorites.remember(provider, it) }
 				.onFailure { if (channels == null) failed = true }
 			delay(provider.reloadMs)
 		}
@@ -227,7 +236,12 @@ internal fun PlutoScreen(provider: TtFastProvider, toolbar: @Composable () -> Un
 					list == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
 						Text(stringResource(R.string.tt_fast_loading, provider.title), color = Grau, fontSize = 20.sp)
 					}
+					list.isEmpty() && provider === TtFavoritesTv -> Box(Modifier.fillMaxSize().padding(48.dp), contentAlignment = Alignment.Center) {
+						Text(stringResource(R.string.tt_fav_empty), color = Grau, fontSize = 20.sp)
+					}
 					else -> PlutoBrowser(
+						provider = provider,
+						favorites = favorites,
 						categories = categories,
 						now = now,
 						selectedCategory = selectedCategory.coerceIn(0, (categories.size - 1).coerceAtLeast(0)),
@@ -266,6 +280,8 @@ private suspend fun focusItem(state: LazyListState, requesters: List<FocusReques
 
 @Composable
 private fun PlutoBrowser(
+	provider: TtFastProvider,
+	favorites: List<String>,
 	categories: List<Pair<String, List<PlutoChannel>>>,
 	now: Long,
 	selectedCategory: Int,
@@ -282,6 +298,9 @@ private fun PlutoBrowser(
 	val channels = categories.getOrNull(selectedCategory)?.second.orEmpty()
 	val chRequesters = remember(channels.size, selectedCategory) { List(channels.size) { FocusRequester() } }
 	var focusedChannel by remember(selectedCategory) { mutableIntStateOf(0) }
+	val context = LocalContext.current
+	// OK wurde lang gedrückt (Favorit umgeschaltet) -> Loslassen spielt nicht ab
+	var longOk by remember { mutableStateOf(false) }
 
 	// Anfangsfokus: zurück aus dem Player auf den zuletzt gespielten Sender, sonst auf die gewählte Kategorie
 	LaunchedEffect(Unit) {
@@ -394,7 +413,18 @@ private fun PlutoBrowser(
 										true
 									}
 									isOk(code) -> {
-										if (e.type == KeyEventType.KeyUp) categories.getOrNull(selectedCategory)?.let { onPlay(it.first, channel) }
+										when {
+											e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 1 -> {
+												longOk = true
+												toggleFavorite(context, provider, channel.id)
+											}
+											e.type == KeyEventType.KeyUp && longOk -> longOk = false
+											e.type == KeyEventType.KeyUp -> categories.getOrNull(selectedCategory)?.let { onPlay(it.first, channel) }
+										}
+										true
+									}
+									code == KeyEvent.KEYCODE_MENU || code == KeyEvent.KEYCODE_BOOKMARK -> {
+										if (e.type == KeyEventType.KeyUp) toggleFavorite(context, provider, channel.id)
 										true
 									}
 									else -> false
@@ -406,13 +436,19 @@ private fun PlutoBrowser(
 							.padding(10.dp),
 						verticalAlignment = Alignment.CenterVertically,
 					) {
-						ChannelRow(channel, now)
+						ChannelRow(channel, now, TtFavorites.keyOf(provider, channel.id) in favorites)
 					}
 				}
 			}
 		}
 		Text(stringResource(R.string.tt_pluto_list_hint), color = Grau, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
 	}
+}
+
+/** Favorit an/aus mit kurzer Meldung. */
+private fun toggleFavorite(context: android.content.Context, provider: TtFastProvider, channelId: String) {
+	val added = TtFavorites.toggle(provider, channelId)
+	android.widget.Toast.makeText(context, if (added) R.string.tt_fav_added else R.string.tt_fav_removed, android.widget.Toast.LENGTH_SHORT).show()
 }
 
 private fun isOk(code: Int) =
@@ -440,13 +476,13 @@ private fun remaining(p: PlutoProgramme, now: Long): String {
 private fun time(ms: Long) = uhr.format(Instant.ofEpochMilli(ms))
 
 @Composable
-private fun RowScope.ChannelRow(channel: PlutoChannel, now: Long) {
+private fun RowScope.ChannelRow(channel: PlutoChannel, now: Long, favorite: Boolean = false) {
 	val (current, next) = channel.nowNext(now)
 	ChannelLogo(channel, 112)
 	Spacer(Modifier.width(14.dp))
 	Column(Modifier.weight(1f)) {
 		Text(
-			if (channel.number > 0) "${channel.number}  ${channel.name}" else channel.name,
+			(if (favorite) "★ " else "") + (if (channel.number > 0) "${channel.number}  ${channel.name}" else channel.name),
 			color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
 		)
 		if (current != null) {
@@ -487,6 +523,7 @@ private fun PlutoPlayer(
 	val playerScope = rememberCoroutineScope()
 	// zweimal OK schnell hintereinander = letzter Sender; einfaches OK erst nach kurzer Wartezeit (Info ein/aus)
 	var lastOk by remember { mutableLongStateOf(0L) }
+	var longOk by remember { mutableStateOf(false) }
 	var pendingInfo by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
 	val lifecycleOwner = LocalLifecycleOwner.current
 	val focus = remember { FocusRequester() }
@@ -503,9 +540,10 @@ private fun PlutoPlayer(
 	val errorText = stringResource(R.string.tt_multiview_error)
 	val channel = channels.firstOrNull { it.id == channelId }
 
+	// Pluto liefert HLS mit AES-128; Weiterleitungen zwischen den CDNs zulassen. User-Agent wird je Sender gesetzt
+	// (Favoriten mischen Angebote mit unterschiedlicher Kennung)
+	val http = remember { DefaultHttpDataSource.Factory().setUserAgent(provider.userAgent).setAllowCrossProtocolRedirects(true) }
 	val player = remember {
-		// Pluto liefert HLS mit AES-128; Weiterleitungen zwischen den CDNs zulassen
-		val http = DefaultHttpDataSource.Factory().setUserAgent(provider.userAgent).setAllowCrossProtocolRedirects(true)
 		ExoPlayer.Builder(context)
 			.setMediaSourceFactory(DefaultMediaSourceFactory(context).setDataSourceFactory(http))
 			.build()
@@ -554,7 +592,8 @@ private fun PlutoPlayer(
 		runCatching {
 			if (freshSession) { freshSession = false; provider.invalidateSession() }
 			val url = provider.streamUrl(channelId)
-			player.setMediaItem(MediaItem.Builder().setUri(url).setMimeType(provider.mimeType(url)).build())
+			http.setUserAgent(provider.userAgentFor(channelId))
+			player.setMediaItem(MediaItem.Builder().setUri(url).setMimeType(provider.mimeTypeFor(channelId, url)).build())
 			player.prepare()
 			player.play()
 		}.onFailure { status = errorText }
@@ -590,8 +629,16 @@ private fun PlutoPlayer(
 					// ▲ / Kanal + = nächster Sender der Kategorie (wie im Live-TV-Player), ▼ / Kanal − = vorheriger
 					KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_UP -> { if (down) switch(1); true }
 					KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_DOWN -> { if (down) switch(-1); true }
+					KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_BOOKMARK -> { if (!down) toggleFavorite(context, provider, channelId); true }
 					KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_INFO -> {
-						if (!down) {
+						// lang gedrückt = Favorit an/aus (Loslassen danach nicht als OK werten)
+						if (down && e.nativeKeyEvent.repeatCount == 1) {
+							longOk = true
+							pendingInfo?.cancel()
+							toggleFavorite(context, provider, channelId)
+						} else if (!down && longOk) {
+							longOk = false
+						} else if (!down) {
 							val t = SystemClock.uptimeMillis()
 							if (t - lastOk < DOUBLE_OK_MS) {
 								pendingInfo?.cancel()
@@ -650,7 +697,9 @@ private fun PlutoPlayer(
 
 /** Infoeinblendung im Player: Logo, Sender, laufende Sendung mit Restzeit und Fortschritt, nächste Sendung. */
 @Composable
-private fun PlayerInfo(provider: TtFastProvider, channel: PlutoChannel, now: Long, modifier: Modifier) {
+private fun PlayerInfo(source: TtFastProvider, channel: PlutoChannel, now: Long, modifier: Modifier) {
+	// Favoriten: Logo des Angebots, aus dem der Sender stammt
+	val provider = (if (source === TtFavoritesTv) TtFavoritesTv.providerOf(channel.id) else null) ?: source
 	val (current, next) = channel.nowNext(now)
 	Column(
 		modifier

@@ -86,7 +86,7 @@ class TtFreeTvActivity : FragmentActivity() {
 	}
 }
 
-private enum class FreeTab { M3U, PLUTO, SAMSUNG, RAKUTEN }
+private enum class FreeTab { M3U, FAV, PLUTO, SAMSUNG, RAKUTEN }
 
 @Composable
 private fun FreeTvContent(unreachable: Boolean, serverName: String?, onJellyfin: () -> Unit) {
@@ -100,6 +100,7 @@ private fun FreeTvContent(unreachable: Boolean, serverName: String?, onJellyfin:
 			FreeTab.SAMSUNG -> PlutoScreen(TtSamsungTv, toolbar)
 			FreeTab.RAKUTEN -> PlutoScreen(TtRakutenTv, toolbar)
 			FreeTab.M3U -> TtM3uScreen(toolbar)
+			FreeTab.FAV -> PlutoScreen(TtFavoritesTv, toolbar)
 		}
 	}
 }
@@ -116,6 +117,7 @@ private fun FreeTvToolbar(tab: FreeTab, onTab: (FreeTab) -> Unit, unreachable: B
 			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 				// eigene TV-Listen zuerst, dann die kostenlosen Angebote
 				FreeTvButton(TtM3uTv, tab == FreeTab.M3U, active) { onTab(FreeTab.M3U) }
+				FreeTvButton(TtFavoritesTv, tab == FreeTab.FAV, active) { onTab(FreeTab.FAV) }
 				FreeTvButton(TtPluto, tab == FreeTab.PLUTO, active) { onTab(FreeTab.PLUTO) }
 				FreeTvButton(TtSamsungTv, tab == FreeTab.SAMSUNG, active) { onTab(FreeTab.SAMSUNG) }
 				FreeTvButton(TtRakutenTv, tab == FreeTab.RAKUTEN, active) { onTab(FreeTab.RAKUTEN) }

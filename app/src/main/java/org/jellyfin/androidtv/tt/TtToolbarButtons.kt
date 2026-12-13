@@ -80,6 +80,8 @@ fun TtToolbarButtons(
 	FastButton(TtM3uTv, MainToolbarActiveButton.M3u, activeButton, activeButtonColors, Modifier.focusRequester(m3uFocus)) {
 		navigationRepository.navigate(Destinations.m3u)
 	}
+	// Favoriten und zuletzt gesehene Sender aus allen Angeboten
+	FastButton(TtFavoritesTv, MainToolbarActiveButton.Favorites, activeButton, activeButtonColors) { navigationRepository.navigate(Destinations.favorites) }
 	if (activeButton == MainToolbarActiveButton.Home && TtStartFocus.pending) LaunchedEffect(Unit) {
 		// die Leanback-Reihen der Startseite holen sich beim Laden den Fokus selbst – kurz nachfassen
 		repeat(8) {

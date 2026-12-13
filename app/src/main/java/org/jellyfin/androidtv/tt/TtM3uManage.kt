@@ -62,6 +62,8 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import org.jellyfin.androidtv.R
+import org.json.JSONObject
+import org.json.JSONArray
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.button.Button
 import org.jellyfin.androidtv.ui.shared.toolbar.MainToolbar
@@ -326,7 +328,7 @@ private class TtM3uWebEdit(private val context: Context) {
 		while (true) {
 			val line = readLine(input) ?: break
 			if (line.isEmpty()) break
-			if (line.startsWith("Content-Length:", true)) length = line.substringAfter(':').trim().toIntOrNull()?.coerceIn(0, 64 * 1024) ?: 0
+			if (line.startsWith("Content-Length:", true)) length = line.substringAfter(':').trim().toIntOrNull()?.coerceIn(0, 512 * 1024) ?: 0
 		}
 		val body = ByteArray(length).also { var read = 0; while (read < length) { val n = input.read(it, read, length - read); if (n < 0) break; read += n } }
 		val (method, path) = requestLine.split(' ').let { (it.getOrNull(0) ?: "") to (it.getOrNull(1) ?: "") }
@@ -336,6 +338,16 @@ private class TtM3uWebEdit(private val context: Context) {
 			return
 		}
 		val action = path.removePrefix("/$token/").substringBefore('?')
+		if (method == "GET" && action == "export") {
+			respond(out, "200 OK", "application/json; charset=utf-8", exportJson(), "Content-Disposition: attachment; filename=\"watchify-atv-tv-listen.json\"\r\n")
+			return
+		}
+		if (method == "POST" && action == "import") {
+			val form = String(body, Charsets.UTF_8).split('&').mapNotNull { p -> p.split('=', limit = 2).takeIf { it.size == 2 }?.let { decode(it[0]) to decode(it[1]) } }.toMap()
+			val result = runCatching { importJson(form["data"].orEmpty(), replace = form["mode"] == "replace") }.getOrNull()
+			out.write("HTTP/1.1 303 See Other\r\nLocation: /$token/?import=${result ?: "fehler"}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+			return
+		}
 		if (method == "POST") {
 			val form = String(body).split('&').mapNotNull { p -> p.split('=', limit = 2).takeIf { it.size == 2 }?.let { decode(it[0]) to decode(it[1]) } }.toMap()
 			when (action) {
@@ -348,10 +360,45 @@ private class TtM3uWebEdit(private val context: Context) {
 			out.write("HTTP/1.1 303 See Other\r\nLocation: /$token/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
 			return
 		}
-		respond(out, "200 OK", "text/html; charset=utf-8", page())
+		val notice = path.substringAfter("?import=", "").substringBefore('&').takeIf { path.contains("?import=") }
+		respond(out, "200 OK", "text/html; charset=utf-8", page(notice))
 	}
 
-	private fun page(): String {
+	/** Sicherung: alle TV-Listen und Favoriten als JSON. */
+	private fun exportJson(): String {
+		TtFavorites.init(context)
+		val lists = JSONArray()
+		TtM3uTv.lists.value.forEach { lists.put(JSONObject().put("name", it.name).put("url", it.url).put("epg", it.epg ?: "")) }
+		return JSONObject()
+			.put("app", "watchify-atv").put("format", 1)
+			.put("lists", lists)
+			.put("favorites", JSONArray(TtFavorites.favorites.value))
+			.toString(2)
+	}
+
+	/** Sicherung einspielen; [replace] = vorhandene Listen/Favoriten ersetzen, sonst ergänzen. Ergebnis: Anzahl Listen. */
+	private fun importJson(text: String, replace: Boolean): Int {
+		TtFavorites.init(context)
+		val json = JSONObject(text.trim())
+		val array = json.getJSONArray("lists")
+		val lists = (0 until array.length()).mapNotNull { i ->
+			val o = array.optJSONObject(i) ?: return@mapNotNull null
+			val url = o.optString("url").trim().takeIf { it.startsWith("http://") || it.startsWith("https://") } ?: return@mapNotNull null
+			TtM3uList(o.optString("name").ifBlank { runCatching { java.net.URI(url).host }.getOrNull() ?: url }, url, o.optString("epg").trim().ifBlank { null })
+		}
+		val favorites = json.optJSONArray("favorites")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.contains('|') } }.orEmpty()
+		if (replace) {
+			TtM3uTv.replaceAll(context, lists)
+			TtFavorites.replaceFavorites(favorites)
+		} else {
+			val known = TtM3uTv.lists.value.map { it.url }.toSet()
+			TtM3uTv.replaceAll(context, TtM3uTv.lists.value + lists.filter { it.url !in known })
+			TtFavorites.replaceFavorites(TtFavorites.favorites.value + favorites)
+		}
+		return lists.size
+	}
+
+	private fun page(notice: String? = null): String {
 		val count = TtM3uTv.lists.value.size
 		val rows = TtM3uTv.lists.value.mapIndexed { i, l ->
 			"""<li><b>${esc(l.name)}</b><br><small>${esc(l.url)}</small><br><small>EPG: ${if (l.epg != null) esc(l.epg) else "aus der Liste"}</small>
@@ -367,9 +414,25 @@ button{padding:12px 18px;border:0;border-radius:8px;background:#f97316;color:#ff
 ul{list-style:none;padding:0}li{background:#111827;border-radius:10px;padding:12px;margin:8px 0;word-break:break-all}
 li input{background:#0b1220}summary{margin-top:8px;color:#f97316;font-weight:600;cursor:pointer}
 .del{background:#374151;padding:8px 12px;font-size:14px}.row{display:flex;gap:8px;flex-wrap:wrap}small{color:#9ca3af}
-</style></head><body><h1>Watchify ATV – TV-Listen (M3U)</h1>
+input[type=radio]{width:auto;margin-right:6px}textarea{width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid #374151;background:#111827;color:#fff;font-size:13px}
+a.btn{display:inline-block;padding:12px 18px;border-radius:8px;background:#374151;color:#fff;font-weight:600;text-decoration:none;margin-top:8px}
+.note{background:#064e3b;border-radius:8px;padding:10px;margin-bottom:10px}.note.err{background:#7f1d1d}
+</style></head><body><h1>Watchify ATV – TV-Listen (M3U)</h1>${when {
+			notice == null -> ""
+			notice.toIntOrNull() != null -> """<div class="note">Sicherung eingespielt: $notice Liste(n).</div>"""
+			else -> """<div class="note err">Die Sicherung konnte nicht gelesen werden.</div>"""
+		}}
 <h2>Neue Liste</h2><form method="post" action="add">${fields(null)}<button>Liste hinzufügen</button></form>
-<h2>Vorhandene Listen</h2><ul>$rows</ul><small>Die Änderungen erscheinen sofort auf dem Fernseher. Diese Seite funktioniert nur, solange dort „Listen verwalten“ offen ist.</small>
+<h2>Vorhandene Listen</h2><ul>$rows</ul>
+<h2>Sichern / Wiederherstellen</h2><small>Sicherung = alle TV-Listen und Favoriten als Datei – z. B. für einen zweiten Fernseher oder nach einer Neuinstallation.</small><br>
+<a class="btn" href="export" download="watchify-atv-tv-listen.json">Sicherung herunterladen</a>
+<form method="post" action="import"><label>Sicherung einspielen (Datei wählen oder Inhalt einfügen)</label>
+<input type="file" accept=".json,application/json,text/plain" onchange="var f=this.files[0];if(f){var r=new FileReader();r.onload=function(){document.getElementById('data').value=r.result};r.readAsText(f)}">
+<textarea id="data" name="data" rows="4" required placeholder="{ &quot;app&quot;: &quot;watchify-atv&quot;, … }"></textarea>
+<label><input type="radio" name="mode" value="add" checked>ergänzen (vorhandene Listen bleiben)</label>
+<label><input type="radio" name="mode" value="replace">ersetzen (vorhandene Listen und Favoriten werden überschrieben)</label>
+<button>Wiederherstellen</button></form>
+<p><small>Die Änderungen erscheinen sofort auf dem Fernseher. Diese Seite funktioniert nur, solange dort „Listen verwalten“ offen ist.</small></p>
 </body></html>"""
 	}
 
@@ -379,9 +442,9 @@ li input{background:#0b1220}summary{margin-top:8px;color:#f97316;font-weight:600
 <label>M3U-Adresse</label><input name="url" type="url" inputmode="url" autocapitalize="off" autocorrect="off" required value="${esc(l?.url.orEmpty())}" placeholder="https://…/liste.m3u">
 <label>EPG-Adresse (freiwillig)</label><input name="epg" type="url" inputmode="url" autocapitalize="off" autocorrect="off" value="${esc(l?.epg.orEmpty())}" placeholder="leer = die EPG-Adresse aus der Liste">"""
 
-	private fun respond(out: java.io.OutputStream, status: String, type: String, text: String) {
+	private fun respond(out: java.io.OutputStream, status: String, type: String, text: String, extraHeaders: String = "") {
 		val bytes = text.toByteArray()
-		out.write("HTTP/1.1 $status\r\nContent-Type: $type\r\nContent-Length: ${bytes.size}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n".toByteArray())
+		out.write("HTTP/1.1 $status\r\nContent-Type: $type\r\nContent-Length: ${bytes.size}\r\nCache-Control: no-store\r\n${extraHeaders}Connection: close\r\n\r\n".toByteArray())
 		out.write(bytes)
 		out.flush()
 	}

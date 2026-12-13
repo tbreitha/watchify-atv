@@ -56,6 +56,7 @@ enum class MainToolbarActiveButton {
 	Samsung,
 	Rakuten,
 	M3u,
+	Favorites,
 
 	None,
 }

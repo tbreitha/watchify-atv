@@ -97,6 +97,12 @@ object TtM3uTv : TtFastProvider {
 		save(context, _lists.value.filterIndexed { i, _ -> i != index })
 	}
 
+	/** Alle Listen ersetzen (Wiederherstellen einer Sicherung). */
+	fun replaceAll(context: Context, lists: List<TtM3uList>) {
+		init(context)
+		save(context, lists)
+	}
+
 	private fun read(context: Context): List<TtM3uList> {
 		val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null) ?: return emptyList()
 		return runCatching {

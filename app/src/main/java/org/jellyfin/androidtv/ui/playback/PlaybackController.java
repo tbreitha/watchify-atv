@@ -615,6 +615,9 @@ public class PlaybackController implements PlaybackControllerNotifiable {
     private void handlePlaybackInfoError(Exception exception) {
         Timber.e(exception, "Error getting playback stream info");
         if (mFragment == null) return;
+        // Tuner-Tags: Player schon geschlossen (Rückruf kommt verspätet) -> nichts mehr tun
+        // (Meldung bräuchte den Context -> IllegalStateException, Zurück-Navigation träfe den falschen Bildschirm)
+        if (!mFragment.isAdded()) return;
         if (exception instanceof PlaybackException) {
             PlaybackException ex = (PlaybackException) exception;
             switch (ex.getErrorCode()) {
