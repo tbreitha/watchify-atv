@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -115,12 +116,26 @@ private fun FreeTvToolbar(tab: FreeTab, onTab: (FreeTab) -> Unit, unreachable: B
 	Toolbar(
 		center = {
 			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-				// eigene TV-Listen zuerst, dann die kostenlosen Angebote
-				FreeTvButton(TtM3uTv, tab == FreeTab.M3U, active) { onTab(FreeTab.M3U) }
-				FreeTvButton(TtFavoritesTv, tab == FreeTab.FAV, active) { onTab(FreeTab.FAV) }
-				FreeTvButton(TtPluto, tab == FreeTab.PLUTO, active) { onTab(FreeTab.PLUTO) }
-				FreeTvButton(TtSamsungTv, tab == FreeTab.SAMSUNG, active) { onTab(FreeTab.SAMSUNG) }
-				FreeTvButton(TtRakutenTv, tab == FreeTab.RAKUTEN, active) { onTab(FreeTab.RAKUTEN) }
+				// Reihenfolge/Sichtbarkeit wie in der Hauptleiste (Einstellungen → „Obere Leiste“, OK lang = verschieben)
+				val context = androidx.compose.ui.platform.LocalContext.current
+				androidx.compose.runtime.remember { TtBarOrder.init(context) }
+				val bar by TtBarOrder.state.collectAsState()
+				val tabs = mapOf(
+					TtBarOrder.M3U to (TtM3uTv to FreeTab.M3U),
+					TtBarOrder.FAVORITES to (TtFavoritesTv to FreeTab.FAV),
+					TtBarOrder.PLUTO to (TtPluto to FreeTab.PLUTO),
+					TtBarOrder.SAMSUNG to (TtSamsungTv to FreeTab.SAMSUNG),
+					TtBarOrder.RAKUTEN to (TtRakutenTv to FreeTab.RAKUTEN),
+				)
+				// alle ausgeblendet: TV-Listen trotzdem zeigen (sonst wäre ohne Server nichts erreichbar)
+				val visible = bar.visible(tabs.keys).ifEmpty { listOf(TtBarOrder.M3U) }
+				var moving by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+				visible.forEach { k ->
+					androidx.compose.runtime.key(k) {
+						val (provider, t) = tabs.getValue(k)
+						FreeTvButton(provider, tab == t, active, TtBarMove(moving == k, { moving = k }, { TtBarOrder.move(k, it, visible) }, { moving = null })) { onTab(t) }
+					}
+				}
 			}
 		},
 		end = {

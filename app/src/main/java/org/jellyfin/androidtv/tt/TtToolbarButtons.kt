@@ -27,6 +27,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.key
 import kotlinx.coroutines.delay
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -67,40 +73,67 @@ fun TtToolbarButtons(
 		if (selected.isNotBlank() && tags.none { it.equals(selected, ignoreCase = true) }) channelLists.select("")
 	}
 
-	TtBarButton(activeButton == MainToolbarActiveButton.LiveTv, activeButtonColors, stringResource(R.string.tt_live_tv),
-		{ navigationRepository.navigate(Destinations.ttChannels()) }) { TtBarTile(R.drawable.ic_tt_bar_tv, BAR_LIVE_TV) }
+	// Reihenfolge und Sichtbarkeit wählt der Nutzer (Einstellungen → „Obere Leiste“ oder OK lang auf einem Knopf)
+	val context = LocalContext.current
+	remember { TtBarOrder.init(context) }
+	val bar by TtBarOrder.state.collectAsState()
+	// Multiview nur, wenn es mehr als eine Senderliste gibt
+	val present = if (tags.size > 1) TtBarOrder.DEFAULT else TtBarOrder.DEFAULT - TtBarOrder.MULTIVIEW
+	val visible = bar.visible(present)
+	var moving by remember { mutableStateOf<String?>(null) }
 
-	if (tags.size > 1) {
-		TtBarButton(activeButton == MainToolbarActiveButton.Multiview, activeButtonColors, stringResource(R.string.tt_multiview),
-			{ navigationRepository.navigate(Destinations.multiview) }) { TtBarTile(R.drawable.ic_tt_bar_grid_view, BAR_MULTIVIEW) }
+	// beim App-Start bekommt der erste Knopf (Standard: TV-Listen) den Fokus
+	val startFocus = remember { FocusRequester() }
+	val first = visible.firstOrNull { it != TtBarOrder.LIVE && it != TtBarOrder.MULTIVIEW } ?: visible.firstOrNull()
+
+	visible.forEach { k ->
+		key(k) {
+			val mod = if (k == first) Modifier.focusRequester(startFocus) else Modifier
+			val move = TtBarMove(
+				moving = moving == k,
+				onLongOk = { moving = k },
+				onMove = { step -> TtBarOrder.move(k, step, visible) },
+				onDrop = { moving = null },
+			)
+			when (k) {
+				TtBarOrder.LIVE -> TtBarButton(activeButton == MainToolbarActiveButton.LiveTv, activeButtonColors, stringResource(R.string.tt_live_tv),
+					{ navigationRepository.navigate(Destinations.ttChannels()) }, mod, move) { TtBarTile(R.drawable.ic_tt_bar_tv, BAR_LIVE_TV) }
+				TtBarOrder.MULTIVIEW -> TtBarButton(activeButton == MainToolbarActiveButton.Multiview, activeButtonColors, stringResource(R.string.tt_multiview),
+					{ navigationRepository.navigate(Destinations.multiview) }, mod, move) { TtBarTile(R.drawable.ic_tt_bar_grid_view, BAR_MULTIVIEW) }
+				// eigene TV-Listen (M3U, reiner IPTV-Player)
+				TtBarOrder.M3U -> FastButton(TtM3uTv, MainToolbarActiveButton.M3u, activeButton, activeButtonColors, mod, move) { navigationRepository.navigate(Destinations.m3u) }
+				// Favoriten und zuletzt gesehene Sender aus allen Angeboten
+				TtBarOrder.FAVORITES -> FastButton(TtFavoritesTv, MainToolbarActiveButton.Favorites, activeButton, activeButtonColors, mod, move) { navigationRepository.navigate(Destinations.favorites) }
+				// kostenlose Senderangebote (direkt vom Anbieter, ohne Jellyfin-Server); Original-Logo auf Markenfarbe
+				TtBarOrder.PLUTO -> FastButton(TtPluto, MainToolbarActiveButton.Pluto, activeButton, activeButtonColors, mod, move) { navigationRepository.navigate(Destinations.pluto) }
+				TtBarOrder.SAMSUNG -> FastButton(TtSamsungTv, MainToolbarActiveButton.Samsung, activeButton, activeButtonColors, mod, move) { navigationRepository.navigate(Destinations.samsung) }
+				TtBarOrder.RAKUTEN -> FastButton(TtRakutenTv, MainToolbarActiveButton.Rakuten, activeButton, activeButtonColors, mod, move) { navigationRepository.navigate(Destinations.rakuten) }
+			}
+		}
 	}
 
-	// eigene TV-Listen (M3U, reiner IPTV-Player) an erster Stelle; beim App-Start bekommt dieser Knopf den Fokus
-	val m3uFocus = remember { FocusRequester() }
-	FastButton(TtM3uTv, MainToolbarActiveButton.M3u, activeButton, activeButtonColors, Modifier.focusRequester(m3uFocus)) {
-		navigationRepository.navigate(Destinations.m3u)
-	}
-	// Favoriten und zuletzt gesehene Sender aus allen Angeboten
-	FastButton(TtFavoritesTv, MainToolbarActiveButton.Favorites, activeButton, activeButtonColors) { navigationRepository.navigate(Destinations.favorites) }
-	if (activeButton == MainToolbarActiveButton.Home && TtStartFocus.pending) LaunchedEffect(Unit) {
+	if (first != null && activeButton == MainToolbarActiveButton.Home && TtStartFocus.pending) LaunchedEffect(Unit) {
 		// die Leanback-Reihen der Startseite holen sich beim Laden den Fokus selbst – kurz nachfassen
 		repeat(8) {
-			runCatching { m3uFocus.requestFocus() }
+			runCatching { startFocus.requestFocus() }
 			delay(250)
 		}
 		TtStartFocus.pending = false
 	}
-
-	// kostenlose Senderangebote (direkt vom Anbieter, ohne Jellyfin-Server) – immer da; Original-Logo auf Markenfarbe
-	FastButton(TtPluto, MainToolbarActiveButton.Pluto, activeButton, activeButtonColors) { navigationRepository.navigate(Destinations.pluto) }
-	FastButton(TtSamsungTv, MainToolbarActiveButton.Samsung, activeButton, activeButtonColors) { navigationRepository.navigate(Destinations.samsung) }
-	FastButton(TtRakutenTv, MainToolbarActiveButton.Rakuten, activeButton, activeButtonColors) { navigationRepository.navigate(Destinations.rakuten) }
 }
+
+/** Verschieben in der Leiste: OK lang hebt den Knopf an, ◀ ▶ verschiebt, OK/Zurück legt ab. */
+class TtBarMove(
+	val moving: Boolean,
+	val onLongOk: () -> Unit,
+	val onMove: (Int) -> Unit,
+	val onDrop: () -> Unit,
+)
 
 /** Knopf eines Angebots in der Leiste ohne Jellyfin-Server ([TtFreeTvActivity]). */
 @Composable
-fun FreeTvButton(provider: TtFastProvider, active: Boolean, activeButtonColors: ButtonColors, open: () -> Unit) {
-	TtBarButton(active, activeButtonColors, provider.title, open) {
+fun FreeTvButton(provider: TtFastProvider, active: Boolean, activeButtonColors: ButtonColors, move: TtBarMove? = null, open: () -> Unit) {
+	TtBarButton(active, activeButtonColors, provider.title, open, Modifier, move) {
 		Box(Modifier.size(TILE_W, TILE_H).background(provider.logoBackground, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
 			Image(painterResource(provider.barLogo), null, modifier = Modifier.height(provider.barLogoHeight.dp).width(provider.barLogoWidth.dp))
 		}
@@ -114,9 +147,10 @@ private fun FastButton(
 	activeButton: MainToolbarActiveButton,
 	activeButtonColors: ButtonColors,
 	modifier: Modifier = Modifier,
+	move: TtBarMove? = null,
 	open: () -> Unit,
 ) {
-	TtBarButton(activeButton == button, activeButtonColors, provider.title, open, modifier) {
+	TtBarButton(activeButton == button, activeButtonColors, provider.title, open, modifier, move) {
 		Box(Modifier.size(TILE_W, TILE_H).background(provider.logoBackground, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
 			Image(painterResource(provider.barLogo), null, modifier = Modifier.height(provider.barLogoHeight.dp).width(provider.barLogoWidth.dp))
 		}
@@ -134,14 +168,22 @@ fun TtBarButton(
 	title: String,
 	open: () -> Unit,
 	modifier: Modifier = Modifier,
+	move: TtBarMove? = null,
 	icon: @Composable () -> Unit,
 ) {
 	var focused by remember { mutableStateOf(false) }
+	var longOk by remember { mutableStateOf(false) }
+	val moving = move?.moving == true
 	Button(
-		onClick = { if (!active) open() },
+		onClick = { if (!active && !moving) open() },
 		// ohne Markierung kein grauer Rand um die Kachel – nur die Kachel selbst; markiert wie gewohnt mit Namen
 		colors = ButtonDefaults.colors(containerColor = Color.Transparent),
-		modifier = modifier.onFocusChanged { focused = it.hasFocus || it.isFocused },
+		modifier = modifier
+			.onFocusChanged {
+				focused = it.hasFocus || it.isFocused
+				if (!focused && moving) move?.onDrop?.invoke()
+			}
+			.onPreviewKeyEvent { e -> move != null && barMoveKey(e, move, longOk) { longOk = it } },
 		// Leiste ist höchstens ~41 dp hoch: kein senkrechter Innenabstand, oben und unten je 4 dp (unten für den Strich)
 		contentPadding = PaddingValues(horizontal = if (focused) 12.dp else 0.dp, vertical = 0.dp),
 		// ohne Markierung Form der Kachel (runde Pille würde ihre Ecken anschneiden)
@@ -156,13 +198,45 @@ fun TtBarButton(
 					Spacer(Modifier.height(1.dp))
 					Box(Modifier.width(TILE_W - 16.dp).height(3.dp).background(if (active) AKTIV else Color.Transparent, RoundedCornerShape(2.dp)))
 				}
-				if (focused) {
+				if (focused || moving) {
 					Spacer(Modifier.width(8.dp))
-					Text(title)
+					Text(if (moving) "◀ $title ▶" else title)
 				}
 			}
 		},
 	)
+}
+
+/** Tasten zum Verschieben eines Knopfs; true = Taste verbraucht. */
+private fun barMoveKey(e: KeyEvent, move: TtBarMove, longOk: Boolean, setLongOk: (Boolean) -> Unit): Boolean {
+	val code = e.nativeKeyEvent.keyCode
+	val ok = code == android.view.KeyEvent.KEYCODE_DPAD_CENTER || code == android.view.KeyEvent.KEYCODE_ENTER ||
+		code == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER
+	val down = e.type == KeyEventType.KeyDown
+	// Loslassen nach dem langen Drücken nicht als Klick werten (und nicht gleich wieder ablegen)
+	if (ok && longOk) {
+		if (!down) setLongOk(false)
+		return true
+	}
+	if (move.moving) {
+		when (code) {
+			android.view.KeyEvent.KEYCODE_DPAD_LEFT -> { if (down) move.onMove(-1); return true }
+			android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> { if (down) move.onMove(1); return true }
+			android.view.KeyEvent.KEYCODE_BACK, android.view.KeyEvent.KEYCODE_ESCAPE,
+			android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_DPAD_DOWN -> { if (!down) move.onDrop(); return true }
+		}
+		if (ok) {
+			if (!down) move.onDrop()
+			return true
+		}
+		return false
+	}
+	if (ok && down && e.nativeKeyEvent.repeatCount == 1) {
+		setLongOk(true)
+		move.onLongOk()
+		return true
+	}
+	return false
 }
 
 /** Fokus beim App-Start einmal auf „TV-Listen“ (danach wieder wie gewohnt auf den Reihen der Startseite). */

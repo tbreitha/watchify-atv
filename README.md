@@ -131,6 +131,9 @@ Wird **neben** der offiziellen App installiert (eigene App-Kennung `de.koweco.je
 ### Sonstiges
 - Obere Leiste mit farbigen Symbolkacheln (Startseite, Suche, Live TV, Multiview, TV-Listen, Favoriten, Pluto TV,
   Samsung TV Plus, Rakuten TV); der Name erscheint beim Markieren, das gerade offene Angebot hat einen orangen Strich.
+- **Leiste anordnen:** Einstellungen → „Obere Leiste“ – Häkchen = Knopf ein-/ausblenden, OK lang (oder Menü-Taste)
+  hebt einen Knopf an, ▲▼ verschiebt ihn. Direkt in der Leiste: OK lang auf einen Knopf, dann ◀▶, OK legt ihn ab.
+  Startseite, Suche und Einstellungen bleiben fest; „Standard wiederherstellen“ setzt alles zurück.
 - Wechselnde Film- und Serien-Hintergründe, wenn ein Element kein eigenes Hintergrundbild hat.
 - **Update-Funktion:** sucht beim Start (höchstens alle 12 Stunden) und unter Einstellungen → „Nach Updates suchen“
   in den [Releases](https://github.com/tbreitha/watchify-atv/releases) nach einer neueren Version.

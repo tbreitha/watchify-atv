@@ -796,4 +796,12 @@
     <string name="tt_free_open">Live TV without server</string>
     <string name="tt_fast_epg_hint">▲▼ programme · OK switch · ◀ back</string>
     <string name="tt_fast_detail_hint_switch">OK switch · ▲▼ scroll · ◀/Back close</string>
+    <string name="tt_bar_settings">Top bar</string>
+    <string name="tt_bar_settings_caption">Sort, show and hide the buttons (Live TV, TV lists, Pluto TV …)</string>
+    <string name="tt_bar_hint">OK = show/hide · long OK (or Menu) = pick up, then ▲ ▼ to move, OK to drop. In the bar itself: long OK on a button, then ◀ ▶.</string>
+    <string name="tt_bar_visible">Shown</string>
+    <string name="tt_bar_hidden">Hidden</string>
+    <string name="tt_bar_moving">▲ ▼ move · OK done</string>
+    <string name="tt_bar_multiview_note">Shown (only with more than one channel list)</string>
+    <string name="tt_bar_reset">Restore default order</string>
 </resources>

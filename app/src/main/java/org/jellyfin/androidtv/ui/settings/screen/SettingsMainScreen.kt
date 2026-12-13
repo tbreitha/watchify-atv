@@ -77,6 +77,17 @@ fun SettingsMainScreen() {
 
 		}
 
+		// Tuner-Tags: Knöpfe der oberen Leiste sortieren und ausblenden
+		item {
+			ListButton(
+				leadingContent = { Icon(painterResource(R.drawable.ic_tt_bar_tv), contentDescription = null) },
+				headingContent = { Text(stringResource(R.string.tt_bar_settings)) },
+				captionContent = { Text(stringResource(R.string.tt_bar_settings_caption)) },
+				onClick = { router.push(Routes.TT_BAR) },
+				modifier = Modifier.focusKey(Routes.TT_BAR),
+			)
+		}
+
 		// Jellyfin TT: neue Version auf GitHub suchen und installieren
 		item {
 			val context = LocalContext.current

@@ -796,4 +796,12 @@
     <string name="tt_free_open">Live TV ohne Server</string>
     <string name="tt_fast_epg_hint">▲▼ Sendung · OK umschalten · ◀ zurück</string>
     <string name="tt_fast_detail_hint_switch">OK umschalten · ▲▼ blättern · ◀/Zurück schließen</string>
+    <string name="tt_bar_settings">Obere Leiste</string>
+    <string name="tt_bar_settings_caption">Knöpfe sortieren, ein- und ausblenden (Live TV, TV-Listen, Pluto TV …)</string>
+    <string name="tt_bar_hint">OK = ein-/ausblenden · OK lang (oder Menü) = anheben, dann ▲ ▼ verschieben, OK ablegen. Direkt in der Leiste: OK lang auf einem Knopf, dann ◀ ▶.</string>
+    <string name="tt_bar_visible">Sichtbar</string>
+    <string name="tt_bar_hidden">Ausgeblendet</string>
+    <string name="tt_bar_moving">▲ ▼ verschieben · OK fertig</string>
+    <string name="tt_bar_multiview_note">Sichtbar (nur bei mehr als einer Senderliste)</string>
+    <string name="tt_bar_reset">Standard wiederherstellen</string>
 </resources>
