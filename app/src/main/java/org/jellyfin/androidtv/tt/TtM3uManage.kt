@@ -6,7 +6,6 @@ import android.graphics.Bitmap
 import android.os.Bundle
 import android.text.InputType
 import android.util.Log
-import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import android.widget.EditText
@@ -77,8 +76,6 @@ import java.net.URLDecoder
 import java.security.SecureRandom
 import kotlin.concurrent.thread
 
-private val Akzent = Color(0xFFF97316)
-private val Grau = Color(0xFF9CA3AF)
 
 /** Tuner-Tags: TV-Listen (M3U) in der Hauptleiste (mit Jellyfin-Server). */
 class M3uFragment : Fragment() {
@@ -144,7 +141,7 @@ private fun TtM3uManage(lists: List<TtM3uList>, canClose: Boolean, onClose: () -
 							.onFocusChanged { focused = it.isFocused }
 							.onPreviewKeyEvent { e ->
 								val code = e.nativeKeyEvent.keyCode
-								if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+								if (isOk(code)) {
 									if (e.type == KeyEventType.KeyUp) editList(context, list, index)
 									true
 								} else false

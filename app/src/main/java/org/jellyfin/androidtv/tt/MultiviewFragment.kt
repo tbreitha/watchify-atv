@@ -1,7 +1,6 @@
 package org.jellyfin.androidtv.tt
 
 import android.os.Bundle
-import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -85,11 +84,8 @@ import org.jellyfin.sdk.model.api.PlaybackInfoDto
 import org.koin.android.ext.android.inject
 import org.koin.compose.koinInject
 import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 import java.util.UUID
 
-private val Akzent = Color(0xFFF97316)
-private val uhr = DateTimeFormatter.ofPattern("HH:mm")
 
 /**
  * Multiview: je Senderliste (Tuner-Tag) ein Bild, weil je Liste nur ein Stream gleichzeitig geht.
@@ -297,7 +293,7 @@ private fun Tile(
 			.onPreviewKeyEvent { e ->
 				val code = e.nativeKeyEvent.keyCode
 				if (e.type == KeyEventType.KeyUp &&
-					(code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER)
+					isOk(code)
 				) {
 					onOk(); true
 				} else false
@@ -395,7 +391,7 @@ private fun ChannelPicker(
 							.onPreviewKeyEvent { e ->
 								val code = e.nativeKeyEvent.keyCode
 								if (e.type == KeyEventType.KeyUp &&
-									(code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER)
+									isOk(code)
 								) {
 									onPick(c); true
 								} else false
@@ -435,9 +431,7 @@ private fun ChannelLine(api: ApiClient, c: BaseItemDto, big: Boolean) {
 				val zeit = listOfNotNull(p.startDate?.format(uhr), p.endDate?.format(uhr)).joinToString("–")
 				Text("$zeit  ${p.name}", fontSize = 14.sp, color = Color(0xFFD1D5DB), maxLines = 1, overflow = TextOverflow.Ellipsis)
 				val anteil = fortschritt(p.startDate, p.endDate)
-				Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(3.dp).background(Color(0x33FFFFFF), RoundedCornerShape(2.dp))) {
-					Box(Modifier.fillMaxWidth(anteil).height(3.dp).background(Akzent, RoundedCornerShape(2.dp)))
-				}
+				Fortschritt(anteil, Modifier.padding(top = 4.dp).fillMaxWidth())
 			}
 		}
 	}

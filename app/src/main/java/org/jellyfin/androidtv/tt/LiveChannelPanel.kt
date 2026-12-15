@@ -81,12 +81,9 @@ import org.jellyfin.sdk.model.api.ItemSortBy
 import org.koin.compose.koinInject
 import org.koin.java.KoinJavaComponent
 import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 import java.util.UUID
 
-private val Akzent = Color(0xFFF97316)
 private val Aufnahme = Color(0xFFE53935)
-private val uhr = DateTimeFormatter.ofPattern("HH:mm")
 
 /** Nach so langer Zeit ohne Taste blendet sich die Leiste selbst aus. */
 private const val AUTO_HIDE_MS = 30_000L
@@ -465,11 +462,7 @@ private fun Panel(
 		epgPrograms = null
 		pageScope.launch {
 			epgPrograms = loadEpg(api, c.id)
-			repeat(20) {
-				withFrameNanos { }
-				val r = runCatching { epgFocus.requestFocus() }
-				if (r.isSuccess && r.getOrNull() != false) return@launch
-			}
+			if (epgFocus.requestFocusSoon()) return@launch
 		}
 	}
 
@@ -482,11 +475,7 @@ private fun Panel(
 			listState.scrollToItem((start - 3).coerceAtLeast(0))
 			scrolled = true
 		}
-		repeat(20) {
-			withFrameNanos { }
-			val r = runCatching { focus.requestFocus() }
-			if (r.isSuccess && r.getOrNull() != false) return@LaunchedEffect
-		}
+		if (focus.requestFocusSoon()) return@LaunchedEffect
 	}
 
 	// selbst ausblenden, wenn eine Weile nichts gedrückt wird
@@ -603,7 +592,7 @@ private fun Panel(
 							.border(if (focused) 2.dp else 0.dp, if (focused) Akzent else Color.Transparent, RoundedCornerShape(8.dp))
 							.onPreviewKeyEvent { e ->
 								val code = e.nativeKeyEvent.keyCode
-								if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+								if (isOk(code)) {
 									if (e.type == KeyEventType.KeyUp) onPick(c.id)
 									true
 								} else false
@@ -724,7 +713,7 @@ private fun Epg(
 							.border(if (focused) 2.dp else 0.dp, if (focused) Akzent else Color.Transparent, RoundedCornerShape(8.dp))
 							.onPreviewKeyEvent { e ->
 								val code = e.nativeKeyEvent.keyCode
-								if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+								if (isOk(code)) {
 									// OK: Sendungsdetails mit ganzem Text und Bild
 									if (e.type == KeyEventType.KeyUp) onOpen(p)
 									true
@@ -742,9 +731,7 @@ if (TtReminders.all.any { it.programId == p.id.toString() }) Marker(Akzent)
 							Text(p.name.orEmpty(), fontSize = 16.sp, color = Color.White, fontWeight = if (running) FontWeight.Bold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
 						}
 						if (running) {
-							Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(3.dp).background(Color(0x33FFFFFF), RoundedCornerShape(2.dp))) {
-								Box(Modifier.fillMaxWidth(anteil(p.startDate, p.endDate)).height(3.dp).background(Akzent, RoundedCornerShape(2.dp)))
-							}
+							Fortschritt(anteil(p.startDate, p.endDate), Modifier.padding(top = 4.dp).fillMaxWidth())
 						}
 						val info = listOfNotNull(p.episodeTitle?.takeIf { it != p.name }, p.overview?.ttEpgText()?.replace('\n', ' ')).joinToString(" – ")
 						if (focused && info.isNotBlank()) {
@@ -841,9 +828,7 @@ private fun Detail(
 				}
 			}
 			if (running) {
-				Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(4.dp).background(Color(0x33FFFFFF), RoundedCornerShape(2.dp))) {
-					Box(Modifier.fillMaxWidth(anteil(p.startDate, p.endDate)).height(4.dp).background(Akzent, RoundedCornerShape(2.dp)))
-				}
+				Fortschritt(anteil(p.startDate, p.endDate), Modifier.padding(top = 6.dp).fillMaxWidth(), hoehe = 4.dp)
 			}
 			p.episodeTitle?.takeIf { it.isNotBlank() && it != p.name }?.let {
 				Text(it, fontSize = 17.sp, color = Color(0xFFE5E7EB), modifier = Modifier.padding(top = 6.dp))
@@ -873,7 +858,6 @@ private fun Banner(data: PanelData, id: UUID, tick: Long, lifted: Boolean) {
 	LaunchedEffect(id, tick) { c = data.channel(id) }
 	val ch = c ?: return
 	val danach = data.next[id]
-	val grau = Color(0xFF9CA3AF)
 	Box(Modifier.fillMaxSize().padding(bottom = if (lifted) BANNER_LIFT else 0.dp), contentAlignment = Alignment.BottomCenter) {
 		Column(
 			Modifier
@@ -916,26 +900,19 @@ private fun Banner(data: PanelData, id: UUID, tick: Long, lifted: Boolean) {
 						val zeit = listOfNotNull(p.startDate?.format(uhr), p.endDate?.format(uhr)).joinToString("–")
 						Text("$zeit  ${p.name}", color = Color(0xFFE5E7EB), fontSize = 19.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
 						p.episodeTitle?.takeIf { it.isNotBlank() && it != p.name }?.let {
-							Text(it, color = grau, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+							Text(it, color = Grau, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
 						}
 						Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-							Box(Modifier.width(320.dp).height(4.dp).background(Color(0xFF374151), RoundedCornerShape(2.dp))) {
-								Box(Modifier.fillMaxWidth(anteil(p.startDate, p.endDate)).height(4.dp).background(Akzent, RoundedCornerShape(2.dp)))
-							}
+							Fortschritt(anteil(p.startDate, p.endDate), Modifier.width(320.dp), hoehe = 4.dp, spur = SpurDunkel)
 							p.endDate?.let { ende ->
-								val min = ((java.time.Duration.between(jetzt, ende).seconds + 59) / 60).coerceAtLeast(0)
 								Spacer(Modifier.width(10.dp))
-								Text(
-									if (min < 60) stringResource(R.string.tt_live_remaining_min, min.toInt())
-									else stringResource(R.string.tt_live_remaining_hour_min, (min / 60).toInt(), (min % 60).toInt()),
-									color = grau, fontSize = 14.sp,
-								)
+								Text(restzeit((java.time.Duration.between(jetzt, ende).seconds + 59) / 60), color = Grau, fontSize = 14.sp)
 							}
 						}
-					} else Text(stringResource(R.string.tt_pluto_no_programme), color = grau, fontSize = 17.sp)
+					} else Text(stringResource(R.string.tt_pluto_no_programme), color = Grau, fontSize = 17.sp)
 					if (danach?.name != null) Text(
 						stringResource(R.string.tt_pluto_next, danach.start?.format(uhr).orEmpty(), danach.name),
-						color = grau, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+						color = Grau, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
 					)
 				}
 			}
@@ -1025,9 +1002,7 @@ private fun Zeile(api: ApiClient, c: BaseItemDto, danach: Naechste?) {
 			if (p?.name != null) {
 				val zeit = listOfNotNull(p.startDate?.format(uhr), p.endDate?.format(uhr)).joinToString("–")
 				Text("$zeit  ${p.name}", fontSize = 14.sp, color = Color(0xFFE5E7EB), maxLines = 1, overflow = TextOverflow.Ellipsis)
-				Box(Modifier.padding(top = 3.dp).fillMaxWidth().height(3.dp).background(Color(0x33FFFFFF), RoundedCornerShape(2.dp))) {
-					Box(Modifier.fillMaxWidth(anteil(p.startDate, p.endDate)).height(3.dp).background(Akzent, RoundedCornerShape(2.dp)))
-				}
+				Fortschritt(anteil(p.startDate, p.endDate), Modifier.padding(top = 3.dp).fillMaxWidth())
 			}
 			if (danach?.name != null) {
 				Text(
@@ -1039,8 +1014,3 @@ private fun Zeile(api: ApiClient, c: BaseItemDto, danach: Naechste?) {
 	}
 }
 
-private fun anteil(start: LocalDateTime?, end: LocalDateTime?): Float {
-	if (start == null || end == null) return 0f
-	val total = java.time.Duration.between(start, end).seconds.coerceAtLeast(1)
-	return (java.time.Duration.between(start, LocalDateTime.now()).seconds.toFloat() / total).coerceIn(0f, 1f)
-}

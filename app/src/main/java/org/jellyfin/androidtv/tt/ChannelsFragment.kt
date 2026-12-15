@@ -3,7 +3,6 @@ package org.jellyfin.androidtv.tt
 import android.app.AlertDialog
 import android.content.Context
 import android.os.Bundle
-import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.compose.foundation.background
@@ -79,10 +78,7 @@ import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.koin.compose.koinInject
 import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 
-private val Akzent = Color(0xFFF97316)
-private val uhr = DateTimeFormatter.ofPattern("HH:mm")
 
 /** Auswahl der Senderliste (Tuner-Tag) als Dialog. */
 fun showChannelListChooser(context: Context, channelLists: ChannelLists, tags: List<String>, allLabel: String, title: String) {
@@ -251,7 +247,7 @@ private fun ChannelCard(api: ApiClient, channel: BaseItemDto, modifier: Modifier
 			.onPreviewKeyEvent { e ->
 				val code = e.nativeKeyEvent.keyCode
 				if (e.type == KeyEventType.KeyUp &&
-					(code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER)
+					isOk(code)
 				) {
 					onClick(); true
 				} else false
@@ -280,9 +276,7 @@ private fun ChannelCard(api: ApiClient, channel: BaseItemDto, modifier: Modifier
 			}
 		}
 		val p = channel.currentProgram
-		Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(3.dp).background(Color(0x33FFFFFF), RoundedCornerShape(2.dp))) {
-			if (p != null) Box(Modifier.fillMaxWidth(anteil(p.startDate, p.endDate)).height(3.dp).background(Akzent, RoundedCornerShape(2.dp)))
-		}
+		Fortschritt(anteil(p?.startDate, p?.endDate), Modifier.padding(top = 4.dp).fillMaxWidth())
 		Text(
 			listOfNotNull(channel.channelNumber, channel.name).joinToString("  "),
 			modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
@@ -302,8 +296,3 @@ private fun ChannelCard(api: ApiClient, channel: BaseItemDto, modifier: Modifier
 	}
 }
 
-private fun anteil(start: LocalDateTime?, end: LocalDateTime?): Float {
-	if (start == null || end == null) return 0f
-	val total = java.time.Duration.between(start, end).seconds.coerceAtLeast(1)
-	return (java.time.Duration.between(start, LocalDateTime.now()).seconds.toFloat() / total).coerceIn(0f, 1f)
-}

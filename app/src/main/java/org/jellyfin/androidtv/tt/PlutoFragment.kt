@@ -87,14 +87,9 @@ import org.jellyfin.androidtv.ui.composable.AsyncImage
 import org.jellyfin.androidtv.ui.shared.toolbar.MainToolbar
 import org.jellyfin.androidtv.ui.shared.toolbar.MainToolbarActiveButton
 import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 /** Pluto-Gelb (Hintergrund des Original-Logos). */
 val PlutoGelb = Color(0xFFFFF200)
-private val Akzent = Color(0xFFF97316)
-private val Grau = Color(0xFF9CA3AF)
-private val uhr = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault())
 
 /** Farbverläufe der Kategoriekacheln (wie in der Android-Auto-App, reihum). */
 private val KategorieFarben = listOf(
@@ -451,9 +446,6 @@ private fun toggleFavorite(context: android.content.Context, provider: TtFastPro
 	android.widget.Toast.makeText(context, if (added) R.string.tt_fav_added else R.string.tt_fav_removed, android.widget.Toast.LENGTH_SHORT).show()
 }
 
-private fun isOk(code: Int) =
-	code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER
-
 @Composable
 private fun ChannelLogo(channel: PlutoChannel, width: Int) {
 	Box(
@@ -465,13 +457,9 @@ private fun ChannelLogo(channel: PlutoChannel, width: Int) {
 	}
 }
 
-/** Restzeit „noch 37 Min.“ bzw. „noch 1:05 Std.“. */
+/** Restzeit der Sendung „noch 37 Min.“ bzw. „noch 1:05 Std.“. */
 @Composable
-private fun remaining(p: PlutoProgramme, now: Long): String {
-	val min = ((p.stop - now + 59_999) / 60_000).toInt().coerceAtLeast(0)
-	return if (min < 60) stringResource(R.string.tt_pluto_remaining_min, min)
-	else stringResource(R.string.tt_pluto_remaining_hours, min / 60, min % 60)
-}
+private fun remaining(p: PlutoProgramme, now: Long): String = restzeit((p.stop - now + 59_999) / 60_000)
 
 private fun time(ms: Long) = uhr.format(Instant.ofEpochMilli(ms))
 
@@ -490,7 +478,7 @@ private fun RowScope.ChannelRow(channel: PlutoChannel, now: Long, favorite: Bool
 				"${time(current.start)}–${time(current.stop)}  ${current.title} · ${remaining(current, now)}",
 				color = Color(0xFFE5E7EB), fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
 			)
-			Progress(current, now, Modifier.padding(top = 4.dp).width(260.dp))
+			Fortschritt(anteil(current.start, current.stop, now), Modifier.padding(top = 4.dp).width(260.dp), hoehe = 4.dp, spur = SpurDunkel)
 		} else {
 			Text(stringResource(R.string.tt_pluto_no_programme), color = Grau, fontSize = 15.sp)
 		}
@@ -501,13 +489,6 @@ private fun RowScope.ChannelRow(channel: PlutoChannel, now: Long, favorite: Bool
 	}
 }
 
-@Composable
-private fun Progress(p: PlutoProgramme, now: Long, modifier: Modifier = Modifier) {
-	val f = ((now - p.start).toFloat() / (p.stop - p.start).coerceAtLeast(1)).coerceIn(0f, 1f)
-	Box(modifier.height(4.dp).background(Color(0xFF374151), RoundedCornerShape(2.dp))) {
-		Box(Modifier.fillMaxWidth(f).height(4.dp).background(Akzent, RoundedCornerShape(2.dp)))
-	}
-}
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -732,7 +713,7 @@ private fun PlayerInfo(source: TtFastProvider, channel: PlutoChannel, now: Long,
 					)
 					current.subtitle?.let { Text(it, color = Grau, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 					Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-						Progress(current, now, Modifier.width(320.dp))
+						Fortschritt(anteil(current.start, current.stop, now), Modifier.width(320.dp), hoehe = 4.dp, spur = SpurDunkel)
 						Spacer(Modifier.width(10.dp))
 						Text(remaining(current, now), color = Grau, fontSize = 14.sp)
 					}

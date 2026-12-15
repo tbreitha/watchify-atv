@@ -33,7 +33,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -56,12 +55,7 @@ import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.composable.AsyncImage
 import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
-private val Akzent = Color(0xFFF97316)
-private val Hell = Color(0xFFBFC5CE)
-private val uhr = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault())
 
 /** Nach so langer Zeit ohne Taste blendet sich die Leiste selbst aus (wie im Jellyfin-Player). */
 private const val AUTO_HIDE_MS = 30_000L
@@ -96,11 +90,7 @@ internal fun FastChannelPanel(
 	suspend fun focus(index: Int) {
 		if (index !in requesters.indices) return
 		if (listState.layoutInfo.visibleItemsInfo.none { it.index == index }) listState.scrollToItem((index - 3).coerceAtLeast(0))
-		repeat(20) {
-			withFrameNanos { }
-			val r = runCatching { requesters[index].requestFocus() }
-			if (r.isSuccess && r.getOrNull() != false) return
-		}
+		if (requesters[index].requestFocusSoon()) return
 	}
 
 	// beim Öffnen auf den laufenden Sender
@@ -111,11 +101,7 @@ internal fun FastChannelPanel(
 	fun openEpg() {
 		epg = channels.getOrNull(focusedIndex) ?: return
 		scope.launch {
-			repeat(20) {
-				withFrameNanos { }
-				val r = runCatching { epgFocus.requestFocus() }
-				if (r.isSuccess && r.getOrNull() != false) return@launch
-			}
+			if (epgFocus.requestFocusSoon()) return@launch
 		}
 	}
 
@@ -203,7 +189,7 @@ internal fun FastChannelPanel(
 								.border(if (focused) 2.dp else 0.dp, if (focused) Akzent else Color.Transparent, RoundedCornerShape(8.dp))
 								.onPreviewKeyEvent { e ->
 									val code = e.nativeKeyEvent.keyCode
-									if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+									if (isOk(code)) {
 										if (e.type == KeyEventType.KeyUp) onPick(c.id)
 										true
 									} else false
@@ -252,7 +238,7 @@ private fun RowScope.Line(c: PlutoChannel, now: Long) {
 		)
 		if (current != null) {
 			Text(current.title, fontSize = 14.sp, color = Color(0xFFE5E7EB), maxLines = 1, overflow = TextOverflow.Ellipsis)
-			Bar(current, now, Modifier.padding(top = 3.dp).fillMaxWidth())
+			Fortschritt(anteil(current.start, current.stop, now), Modifier.padding(top = 3.dp).fillMaxWidth())
 		}
 		if (next != null) Text(
 			stringResource(R.string.tt_pluto_next, uhr.format(Instant.ofEpochMilli(next.start)), next.title),
@@ -261,13 +247,6 @@ private fun RowScope.Line(c: PlutoChannel, now: Long) {
 	}
 }
 
-@Composable
-private fun Bar(p: PlutoProgramme, now: Long, modifier: Modifier) {
-	val f = ((now - p.start).toFloat() / (p.stop - p.start).coerceAtLeast(1)).coerceIn(0f, 1f)
-	Box(modifier.height(3.dp).background(Color(0x33FFFFFF), RoundedCornerShape(2.dp))) {
-		Box(Modifier.fillMaxWidth(f).height(3.dp).background(Akzent, RoundedCornerShape(2.dp)))
-	}
-}
 
 /** Programm rechts neben der Liste: laufende und kommende Sendungen; die markierte zeigt ihre Beschreibung. */
 @Composable
@@ -299,7 +278,7 @@ private fun Programme(channel: PlutoChannel, now: Long, focus: FocusRequester, o
 						.border(if (focused) 2.dp else 0.dp, if (focused) Akzent else Color.Transparent, RoundedCornerShape(8.dp))
 						.onPreviewKeyEvent { e ->
 							val code = e.nativeKeyEvent.keyCode
-							if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+							if (isOk(code)) {
 								// OK: Sendungsdetails mit ganzem Text
 								if (e.type == KeyEventType.KeyUp) onOpen(p)
 								true
@@ -316,7 +295,7 @@ private fun Programme(channel: PlutoChannel, now: Long, focus: FocusRequester, o
 						Spacer(Modifier.width(12.dp))
 						Text(p.title, fontSize = 16.sp, color = Color.White, fontWeight = if (running) FontWeight.Bold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
 					}
-					if (running) Bar(p, now, Modifier.padding(top = 4.dp).fillMaxWidth())
+					if (running) Fortschritt(anteil(p.start, p.stop, now), Modifier.padding(top = 4.dp).fillMaxWidth())
 					val info = listOfNotNull(p.subtitle?.takeIf { it != p.title }, p.description).joinToString(" – ")
 					if (focused && info.isNotBlank()) {
 						Text(info, fontSize = 13.sp, color = Color(0xFFE5E7EB), maxLines = 5, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
@@ -349,7 +328,7 @@ private fun Detail(channel: PlutoChannel, p: PlutoProgramme, now: Long, scroll: 
 				fontSize = 16.sp, color = Akzent, fontWeight = FontWeight.Bold,
 			)
 			Text(p.title, fontSize = 24.sp, color = Color.White, fontWeight = FontWeight.Bold)
-			if (running) Bar(p, now, Modifier.padding(top = 6.dp).fillMaxWidth())
+			if (running) Fortschritt(anteil(p.start, p.stop, now), Modifier.padding(top = 6.dp).fillMaxWidth())
 			p.subtitle?.takeIf { it.isNotBlank() && it != p.title }?.let {
 				Text(it, fontSize = 17.sp, color = Color(0xFFE5E7EB), modifier = Modifier.padding(top = 6.dp))
 			}
