@@ -446,7 +446,7 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
                 return true;
             }
         } else if (event.getAction() == KeyEvent.ACTION_DOWN) {
-            if (ttHandleZapKey(keyCode)) return true;
+            if (ttHandleZapKey(keyCode, event)) return true;
             if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
                 event.startTracking();
                 return true;
@@ -536,7 +536,7 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
                 }
 
                 // Tuner-Tags: Kanal +/- und 0 (letzter Sender)
-                if (ttHandleZapKey(keyCode)) return true;
+                if (ttHandleZapKey(keyCode, event)) return true;
 
                 // Tuner-Tags: Zurück beendet die Wiedergabe (Senderleiste öffnet ◀)
                 if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_BUTTON_B || keyCode == KeyEvent.KEYCODE_ESCAPE) {
@@ -779,7 +779,30 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
     }
 
     /** Kanal +/- schaltet in der gewählten Liste weiter, 0 springt zum zuletzt gesehenen Sender, Ziffern wählen die Nummer. */
-    private boolean ttHandleZapKey(int keyCode) {
+    // 2× OK schnell hintereinander = letzter Sender (wie im Player der TV-Listen); einfaches OK wartet so lange
+    private static final long TT_DOUBLE_OK_MS = 400L;
+    private long ttLastOkAt = 0;
+    private long ttLastOkDownTime = -1;
+    private final Runnable ttOkInfo = this::ttToggleInfo;
+
+    /** Einfaches OK: Infoleiste ein/aus, keine Player-Leiste. */
+    private void ttToggleInfo() {
+        if (ttPanel == null || binding == null) return;
+        PlaybackController controller = playbackControllerContainer.getValue().getPlaybackController();
+        if (controller == null || !controller.isLiveTv()) return;
+        if (leanbackOverlayFragment != null) {
+            leanbackOverlayFragment.setShouldShowOverlay(false);
+            leanbackOverlayFragment.hideOverlay();
+        }
+        if (ttPanel.isBannerVisible()) {
+            ttPanel.hideBanner();
+        } else {
+            BaseItemDto playing = controller.getCurrentlyPlayingItem();
+            if (playing != null) ttPanel.showBanner(playing.getId(), false);
+        }
+    }
+
+    private boolean ttHandleZapKey(int keyCode, KeyEvent event) {
         if (ttPanel == null) return false;
         PlaybackController liveCheck = playbackControllerContainer.getValue().getPlaybackController();
         if (liveCheck == null || !liveCheck.isLiveTv()) return false;
@@ -846,16 +869,34 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
         }
         if (ok) {
             if (!plain) return false;
-            // OK: nur der Infokasten (nochmal OK, Zurück oder 6 s blenden ihn aus), keine Player-Leiste
+            // gleiche Taste kommt über beide Wege an bzw. wird gehalten -> nur einmal auswerten
+            if (event != null && (event.getRepeatCount() > 0 || event.getDownTime() == ttLastOkDownTime)) return true;
+            if (event != null) ttLastOkDownTime = event.getDownTime();
+            long t = android.os.SystemClock.uptimeMillis();
+            // Player-Leiste sofort unterdrücken (leanback würde sie bei OK einblenden -> 2. OK ginge an sie)
             if (leanbackOverlayFragment != null) {
                 leanbackOverlayFragment.setShouldShowOverlay(false);
                 leanbackOverlayFragment.hideOverlay();
             }
-            if (ttPanel.isBannerVisible()) {
-                ttPanel.hideBanner();
-            } else {
+            if (t - ttLastOkAt < TT_DOUBLE_OK_MS) {
+                // 2× OK: zum zuletzt gesehenen Sender (und wieder zurück)
+                mHandler.removeCallbacks(ttOkInfo);
+                ttLastOkAt = 0;
                 BaseItemDto playing = liveCheck.getCurrentlyPlayingItem();
-                if (playing != null) ttPanel.showBanner(playing.getId(), false);
+                UUID current = playing != null ? playing.getId() : null;
+                if (ttPreviousChannel != null && !ttPreviousChannel.equals(current)) {
+                    ttPanel.hide();
+                    if (leanbackOverlayFragment != null) {
+                        leanbackOverlayFragment.setShouldShowOverlay(false);
+                        leanbackOverlayFragment.hideOverlay();
+                    }
+                    ttSwitchChannel(ttPreviousChannel);
+                }
+            } else {
+                // OK: nur die Infoleiste (nochmal OK, Zurück oder 6 s blenden sie aus) – kurz warten, ob ein 2. OK kommt
+                ttLastOkAt = t;
+                mHandler.removeCallbacks(ttOkInfo);
+                mHandler.postDelayed(ttOkInfo, TT_DOUBLE_OK_MS);
             }
             return true;
         }

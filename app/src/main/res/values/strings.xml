@@ -762,6 +762,7 @@
     <string name="tt_pluto_no_programme">No programme information</string>
     <string name="tt_pluto_list_hint">OK play · hold OK or Menu = favourite ★ · ◀ ▶ categories / channels · Back exit</string>
     <string name="tt_pluto_player_hint">▲ ▼ switch channel · ◀ channel list + guide · OK info · 2× OK last channel · hold OK = favourite ★ · Back overview</string>
+    <string name="tt_live_player_hint">▲ ▼ switch channel · ◀ channel list + guide · ▶ player controls · OK info · 2× OK last channel · 0–9 channel number · Back exit</string>
     <string name="tt_m3u_manage">Manage TV lists</string>
     <string name="tt_m3u_manage_hint">Your own M3U lists – they play directly, without a Jellyfin server. The guide comes from the list\'s EPG address or your own one. OK on a list = edit (name, M3U, EPG), move or delete. Via the QR code page you can also back up and restore lists and favourites.</string>
     <string name="tt_fav_empty">No favourites yet. Hold OK (or press Menu) on a channel in TV lists, Pluto TV, Samsung TV Plus or Rakuten TV to add it here. Recently watched channels also appear here.</string>

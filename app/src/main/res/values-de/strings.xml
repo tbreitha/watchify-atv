@@ -762,6 +762,7 @@
     <string name="tt_pluto_no_programme">Keine Programminformation</string>
     <string name="tt_pluto_list_hint">OK abspielen · OK lang oder Menü = Favorit ★ · ◀ ▶ Kategorien / Sender · Zurück beendet</string>
     <string name="tt_pluto_player_hint">▲ ▼ Sender wechseln · ◀ Senderliste + Programm · OK Info · 2× OK letzter Sender · OK lang = Favorit ★ · Zurück zur Übersicht</string>
+    <string name="tt_live_player_hint">▲ ▼ Sender wechseln · ◀ Senderliste + Programm · ▶ Player-Leiste · OK Info · 2× OK letzter Sender · 0–9 Sendernummer · Zurück beendet</string>
     <string name="tt_m3u_manage">TV-Listen verwalten</string>
     <string name="tt_m3u_manage_hint">Eigene M3U-Listen – sie spielen direkt, ohne Jellyfin-Server. Das Programm kommt aus der EPG-Adresse der Liste oder einer eigenen. OK auf eine Liste = bearbeiten (Name, M3U, EPG), verschieben oder löschen. Über die QR-Code-Seite lassen sich Listen und Favoriten auch sichern und wiederherstellen.</string>
     <string name="tt_fav_empty">Noch keine Favoriten. Bei TV-Listen, Pluto TV, Samsung TV Plus oder Rakuten TV auf einem Sender OK lang drücken (oder Menü) – dann erscheint er hier. Zuletzt gesehene Sender stehen ebenfalls hier.</string>

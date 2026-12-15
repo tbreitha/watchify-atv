@@ -859,7 +859,10 @@ private fun Detail(
 	}
 }
 
-/** Sender-Banner oben links: kleines Logo, Nummer und Name, laufende Sendung mit Fortschritt, nächste Sendung. */
+/**
+ * Infoleiste unten (gleiches Aussehen wie im Player der TV-Listen): Logo, Nummer und Name, gewählte Liste,
+ * laufende Sendung mit Zeit, Episode, Fortschritt und Restzeit, nächste Sendung und Tastenhinweis.
+ */
 @Composable
 private fun Banner(data: PanelData, id: UUID, tick: Long, lifted: Boolean) {
 	val api = koinInject<ApiClient>()
@@ -870,77 +873,73 @@ private fun Banner(data: PanelData, id: UUID, tick: Long, lifted: Boolean) {
 	LaunchedEffect(id, tick) { c = data.channel(id) }
 	val ch = c ?: return
 	val danach = data.next[id]
-	Box(Modifier.fillMaxSize().padding(bottom = if (lifted) BANNER_LIFT else BANNER_BOTTOM), contentAlignment = Alignment.BottomCenter) {
-		Row(
+	val grau = Color(0xFF9CA3AF)
+	Box(Modifier.fillMaxSize().padding(bottom = if (lifted) BANNER_LIFT else 0.dp), contentAlignment = Alignment.BottomCenter) {
+		Column(
 			Modifier
-				.widthIn(min = 900.dp, max = 1240.dp)
-				.background(Color(0xCC0B1220), RoundedCornerShape(16.dp))
-				.border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(16.dp))
-				.padding(horizontal = 18.dp, vertical = 12.dp),
-			verticalAlignment = Alignment.CenterVertically,
+				.fillMaxWidth()
+				.padding(horizontal = 48.dp, vertical = BANNER_BOTTOM)
+				.background(Color(0xD9111827), RoundedCornerShape(14.dp))
+				.padding(18.dp)
 		) {
-			val tag = ch.imageTags?.get(ImageType.PRIMARY)
-			if (tag != null) {
-				Box(Modifier.size(width = 80.dp, height = 48.dp), contentAlignment = Alignment.Center) {
-					AsyncImage(
-						url = api.imageApi.getItemImageUrl(itemId = ch.id, imageType = ImageType.PRIMARY, tag = tag, maxHeight = 120),
+			Row(verticalAlignment = Alignment.CenterVertically) {
+				// Logo wie bei den TV-Listen: 150 dp breite Kachel
+				Box(
+					Modifier.width(150.dp).height(84.dp).background(Color(0xFF1F2937), RoundedCornerShape(8.dp)).padding(6.dp),
+					contentAlignment = Alignment.Center,
+				) {
+					val tag = ch.imageTags?.get(ImageType.PRIMARY)
+					if (tag != null) AsyncImage(
+						url = api.imageApi.getItemImageUrl(itemId = ch.id, imageType = ImageType.PRIMARY, tag = tag, maxHeight = 160),
 						aspectRatio = 5f / 3f,
 						modifier = Modifier.fillMaxSize(),
+					) else Text(ch.name.orEmpty().take(2), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+				}
+				Spacer(Modifier.width(18.dp))
+				Column(Modifier.weight(1f)) {
+					Row(verticalAlignment = Alignment.CenterVertically) {
+						Text(
+							listOfNotNull(ch.channelNumber, ch.name).joinToString("  "),
+							color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+							modifier = Modifier.weight(1f, fill = false),
+						)
+						Spacer(Modifier.width(12.dp))
+						// gewählte Senderliste (bei den TV-Listen steht hier das Angebot)
+						val liste = channelLists.selected.value.ifBlank { stringResource(R.string.tt_all_channels) }
+						Text(
+							liste, fontSize = 14.sp, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1,
+							modifier = Modifier.background(Color(0x66F97316), RoundedCornerShape(5.dp)).padding(horizontal = 8.dp, vertical = 3.dp),
+						)
+					}
+					val p = ch.currentProgram
+					if (p?.name != null) {
+						val zeit = listOfNotNull(p.startDate?.format(uhr), p.endDate?.format(uhr)).joinToString("–")
+						Text("$zeit  ${p.name}", color = Color(0xFFE5E7EB), fontSize = 19.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+						p.episodeTitle?.takeIf { it.isNotBlank() && it != p.name }?.let {
+							Text(it, color = grau, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+						}
+						Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+							Box(Modifier.width(320.dp).height(4.dp).background(Color(0xFF374151), RoundedCornerShape(2.dp))) {
+								Box(Modifier.fillMaxWidth(anteil(p.startDate, p.endDate)).height(4.dp).background(Akzent, RoundedCornerShape(2.dp)))
+							}
+							p.endDate?.let { ende ->
+								val min = ((java.time.Duration.between(jetzt, ende).seconds + 59) / 60).coerceAtLeast(0)
+								Spacer(Modifier.width(10.dp))
+								Text(
+									if (min < 60) stringResource(R.string.tt_live_remaining_min, min.toInt())
+									else stringResource(R.string.tt_live_remaining_hour_min, (min / 60).toInt(), (min % 60).toInt()),
+									color = grau, fontSize = 14.sp,
+								)
+							}
+						}
+					} else Text(stringResource(R.string.tt_pluto_no_programme), color = grau, fontSize = 17.sp)
+					if (danach?.name != null) Text(
+						stringResource(R.string.tt_pluto_next, danach.start?.format(uhr).orEmpty(), danach.name),
+						color = grau, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
 					)
 				}
-				Spacer(Modifier.width(16.dp))
 			}
-			Column(Modifier.weight(1f, fill = false).widthIn(min = 320.dp)) {
-				Row(verticalAlignment = Alignment.CenterVertically) {
-					ch.channelNumber?.let {
-						Text(it, fontSize = 24.sp, color = Akzent, fontWeight = FontWeight.Bold)
-						Spacer(Modifier.width(10.dp))
-					}
-					Text(ch.name.orEmpty(), fontSize = 24.sp, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-				}
-				val p = ch.currentProgram
-				if (p?.name != null) {
-					val zeit = listOfNotNull(p.startDate?.format(uhr), p.endDate?.format(uhr)).joinToString("–")
-					Text("$zeit  ${p.name}", fontSize = 17.sp, color = Color(0xFFE5E7EB), maxLines = 1, overflow = TextOverflow.Ellipsis)
-					// Fortschritt der laufenden Sendung, rechts daneben die Restlaufzeit
-					Row(Modifier.padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-						Box(Modifier.width(560.dp).height(4.dp).background(Color(0x33FFFFFF), RoundedCornerShape(2.dp))) {
-							Box(Modifier.fillMaxWidth(anteil(p.startDate, p.endDate)).height(4.dp).background(Akzent, RoundedCornerShape(2.dp)))
-						}
-						p.endDate?.let { ende ->
-							val min = ((java.time.Duration.between(jetzt, ende).seconds + 59) / 60).coerceAtLeast(0)
-							Spacer(Modifier.width(12.dp))
-							Text(
-								if (min < 60) stringResource(R.string.tt_live_remaining_min, min.toInt())
-								else stringResource(R.string.tt_live_remaining_hour_min, (min / 60).toInt(), (min % 60).toInt()),
-								fontSize = 14.sp, color = Color(0xFFD1D5DB),
-							)
-						}
-					}
-				}
-				if (danach?.name != null) {
-					Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-						Text(stringResource(R.string.tt_live_panel_next), fontSize = 15.sp, color = Color(0xFF9CA3AF))
-						Spacer(Modifier.width(8.dp))
-						Text(danach.start?.format(uhr).orEmpty(), fontSize = 16.sp, color = Akzent, fontWeight = FontWeight.Bold)
-						Spacer(Modifier.width(8.dp))
-						Text(danach.name, fontSize = 16.sp, color = Color(0xFFD1D5DB), maxLines = 1, overflow = TextOverflow.Ellipsis)
-					}
-				}
-			}
-			// rechts: gewählte Liste und Uhrzeit (wie bei einem Sat-Receiver)
-			Spacer(Modifier.width(28.dp))
-			Box(Modifier.width(1.dp).height(72.dp).background(Color(0x33FFFFFF)))
-			Spacer(Modifier.width(24.dp))
-			Column(horizontalAlignment = Alignment.CenterHorizontally) {
-				val liste = channelLists.selected.value.ifBlank { stringResource(R.string.tt_all_channels) }
-				Text(
-					liste, fontSize = 14.sp, color = Color.White, fontWeight = FontWeight.Bold,
-					modifier = Modifier.background(Color(0x66F97316), RoundedCornerShape(6.dp)).padding(horizontal = 10.dp, vertical = 2.dp),
-				)
-				Spacer(Modifier.height(6.dp))
-				Text(jetzt.format(uhr), fontSize = 34.sp, color = Color.White, fontWeight = FontWeight.Bold)
-			}
+			Text(stringResource(R.string.tt_live_player_hint), color = Color(0xFF6B7280), fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
 		}
 	}
 }
