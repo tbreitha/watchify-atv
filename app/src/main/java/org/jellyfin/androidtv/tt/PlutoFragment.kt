@@ -92,7 +92,7 @@ import java.time.Instant
 val PlutoGelb = Color(0xFFFFF200)
 
 /** Farbverläufe der Kategoriekacheln (wie in der Android-Auto-App, reihum). */
-private val KategorieFarben = listOf(
+internal val KategorieFarben = listOf(
 	Color(0xFF2DD4BF) to Color(0xFF047857),
 	Color(0xFFF97316) to Color(0xFFC2410C),
 	Color(0xFFA855F7) to Color(0xFF6D28D9),
@@ -171,7 +171,16 @@ internal fun PlutoScreen(provider: TtFastProvider, toolbar: @Composable () -> Un
 	LaunchedEffect(loadTick, if (provider === TtFavoritesTv) favorites else Unit) {
 		while (true) {
 			runCatching { provider.load() }
-				.onSuccess { channels = it; failed = false; TtFavorites.remember(provider, it) }
+				.onSuccess { list ->
+					// beim ersten Laden: zuletzt gespielten Sender dieses Angebots (auch nach Neustart) vormarkieren
+					if (channels == null && returnTo == null && provider !== TtFavoritesTv) {
+						TtFavorites.lastPlayed(provider)?.let { id -> list.firstOrNull { it.id == id } }?.let { last ->
+							list.map { it.category }.distinct().indexOf(last.category).takeIf { it >= 0 }?.let { selectedCategory = it }
+							returnTo = last.id
+						}
+					}
+					channels = list; failed = false; TtFavorites.remember(provider, list)
+				}
 				.onFailure { if (channels == null) failed = true }
 			delay(provider.reloadMs)
 		}
@@ -296,6 +305,8 @@ private fun PlutoBrowser(
 	val context = LocalContext.current
 	// OK wurde lang gedrückt (Favorit umgeschaltet) -> Loslassen spielt nicht ab
 	var longOk by remember { mutableStateOf(false) }
+	// OK wurde auf einem Sender gedrückt (Loslassen ohne Drücken, z. B. nach OK in der oberen Leiste, spielt nicht ab)
+	var okDown by remember { mutableStateOf(false) }
 
 	// Anfangsfokus: zurück aus dem Player auf den zuletzt gespielten Sender, sonst auf die gewählte Kategorie
 	LaunchedEffect(Unit) {
@@ -413,13 +424,24 @@ private fun PlutoBrowser(
 												longOk = true
 												toggleFavorite(context, provider, channel.id)
 											}
-											e.type == KeyEventType.KeyUp && longOk -> longOk = false
-											e.type == KeyEventType.KeyUp -> categories.getOrNull(selectedCategory)?.let { onPlay(it.first, channel) }
+											e.type == KeyEventType.KeyDown -> okDown = true
+											e.type == KeyEventType.KeyUp && longOk -> { longOk = false; okDown = false }
+											// nur abspielen, wenn OK auch hier gedrückt wurde (nicht nur losgelassen nach OK in der Leiste)
+											e.type == KeyEventType.KeyUp && okDown -> { okDown = false; categories.getOrNull(selectedCategory)?.let { onPlay(it.first, channel) } }
 										}
 										true
 									}
 									code == KeyEvent.KEYCODE_MENU || code == KeyEvent.KEYCODE_BOOKMARK -> {
 										if (e.type == KeyEventType.KeyUp) toggleFavorite(context, provider, channel.id)
+										true
+									}
+									// Kanal +/− bzw. Bild auf/ab: seitenweise blättern
+									pageStep(code) != null -> {
+										if (e.type == KeyEventType.KeyDown && channels.isNotEmpty()) {
+											val page = (chState.layoutInfo.visibleItemsInfo.size - 1).coerceAtLeast(1)
+											val target = (index + pageStep(code)!! * page).coerceIn(0, channels.lastIndex)
+											scope.launch { chState.scrollToItem((target - 2).coerceAtLeast(0)); focusItem(chState, chRequesters, target) }
+										}
 										true
 									}
 									else -> false

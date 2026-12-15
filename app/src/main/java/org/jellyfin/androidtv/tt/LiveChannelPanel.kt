@@ -286,7 +286,30 @@ class LiveChannelPanel(
 	}
 }
 
-private class Naechste(val start: LocalDateTime?, val name: String?)
+internal class Naechste(val start: LocalDateTime?, val name: String?)
+
+/**
+ * Nächste Sendung je Sender: eine POST-Abfrage für alle (GET wäre bei Hunderten Sendern zu lang).
+ * null = Abfrage fehlgeschlagen.
+ */
+internal suspend fun loadNextProgrammes(api: ApiClient, ids: List<UUID>): Map<UUID, Naechste>? = withContext(Dispatchers.IO) {
+	runCatching {
+		val now = LocalDateTime.now()
+		api.liveTvApi.getPrograms(
+			GetProgramsDto(
+				channelIds = ids,
+				minStartDate = now,
+				maxStartDate = now.plusHours(3),
+				sortBy = listOf(ItemSortBy.START_DATE),
+				enableImages = false,
+				enableTotalRecordCount = false,
+			)
+		).content.items
+			.filter { it.channelId != null }
+			.groupBy { it.channelId!! }
+			.mapValues { (_, p) -> p.minByOrNull { it.startDate ?: LocalDateTime.MAX }!!.let { Naechste(it.startDate, it.name) } }
+	}.getOrNull()
+}
 
 /** Gemeinsame Daten der Leiste (bleiben zwischen dem Öffnen erhalten). */
 private class PanelData {
@@ -338,25 +361,7 @@ private class PanelData {
 		} ?: return
 		tag = t
 		channels = list
-		// nächste Sendung je Sender: eine POST-Abfrage für alle (GET wäre bei Hunderten Sendern zu lang)
-		next = withContext(Dispatchers.IO) {
-			runCatching {
-				val now = LocalDateTime.now()
-				api.liveTvApi.getPrograms(
-					GetProgramsDto(
-						channelIds = list.map { it.id },
-						minStartDate = now,
-						maxStartDate = now.plusHours(3),
-						sortBy = listOf(ItemSortBy.START_DATE),
-						enableImages = false,
-						enableTotalRecordCount = false,
-					)
-				).content.items
-					.filter { it.channelId != null }
-					.groupBy { it.channelId!! }
-					.mapValues { (_, p) -> p.minByOrNull { it.startDate ?: LocalDateTime.MAX }!!.let { Naechste(it.startDate, it.name) } }
-			}.getOrDefault(next)
-		}
+		next = loadNextProgrammes(api, list.map { it.id }) ?: next
 	}
 }
 

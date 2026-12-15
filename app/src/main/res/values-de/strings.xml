@@ -702,13 +702,10 @@
     <string name="tt_live_tv">Live TV</string>
     <string name="tt_multiview">Multiview</string>
     <string name="tt_all_channels">Alle Sender</string>
-    <string name="tt_choose_channel_list">Senderliste wählen</string>
-    <string name="tt_channel_list_button">Liste: %1$s</string>
     <string name="tt_multiview_choose_channel">Sender wählen</string>
     <string name="tt_multiview_hint">◀ ▶ Bild wählen · OK Sender wählen · Zurück beenden</string>
     <string name="tt_multiview_error">Sender lässt sich nicht abspielen</string>
     <string name="tt_multiview_loading">Sender wird geöffnet …</string>
-    <string name="tt_channels">Kanäle</string>
     <string name="tt_overview">Übersicht</string>
     <string name="tt_live_panel_hint">▲▼ Sender · OK umschalten · ▶ Programm · ◀ schließen · Zurück beenden</string>
     <string name="tt_live_epg_hint">▲▼ Sendung · OK Details · ◀ zurück</string>
@@ -759,6 +756,7 @@
     <string name="tt_pluto_next">Ab %1$s  %2$s</string>
     <string name="tt_pluto_no_programme">Keine Programminformation</string>
     <string name="tt_pluto_list_hint">OK abspielen · OK lang oder Menü = Favorit ★ · ◀ ▶ Kategorien / Sender · Zurück beendet</string>
+    <string name="tt_live_list_hint">OK abspielen · ◀ ▶ Senderlisten / Sender · die markierte Liste gilt auch im Player · Zurück beendet</string>
     <string name="tt_pluto_player_hint">▲ ▼ Sender wechseln · ◀ Senderliste + Programm · OK Info · 2× OK letzter Sender · OK lang = Favorit ★ · Zurück zur Übersicht</string>
     <string name="tt_live_player_hint">▲ ▼ Sender wechseln · ◀ Senderliste + Programm · ▶ Player-Leiste · OK Info · 2× OK letzter Sender · 0–9 Sendernummer · Zurück beendet</string>
     <string name="tt_m3u_manage">TV-Listen verwalten</string>

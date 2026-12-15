@@ -702,13 +702,10 @@
     <string name="tt_live_tv">Live TV</string>
     <string name="tt_multiview">Multiview</string>
     <string name="tt_all_channels">All channels</string>
-    <string name="tt_choose_channel_list">Choose channel list</string>
-    <string name="tt_channel_list_button">List: %1$s</string>
     <string name="tt_multiview_choose_channel">Choose channel</string>
     <string name="tt_multiview_hint">◀ ▶ select view · OK choose channel · Back exit</string>
     <string name="tt_multiview_error">Channel cannot be played</string>
     <string name="tt_multiview_loading">Opening channel …</string>
-    <string name="tt_channels">Channels</string>
     <string name="tt_overview">Overview</string>
     <string name="tt_live_panel_hint">▲▼ channel · OK switch · ▶ guide · ◀ close · Back exit</string>
     <string name="tt_live_epg_hint">▲▼ programme · OK details · ◀ back</string>
@@ -759,6 +756,7 @@
     <string name="tt_pluto_next">From %1$s  %2$s</string>
     <string name="tt_pluto_no_programme">No programme information</string>
     <string name="tt_pluto_list_hint">OK play · hold OK or Menu = favourite ★ · ◀ ▶ categories / channels · Back exit</string>
+    <string name="tt_live_list_hint">OK play · ◀ ▶ channel lists / channels · the marked list is also used in the player · Back exits</string>
     <string name="tt_pluto_player_hint">▲ ▼ switch channel · ◀ channel list + guide · OK info · 2× OK last channel · hold OK = favourite ★ · Back overview</string>
     <string name="tt_live_player_hint">▲ ▼ switch channel · ◀ channel list + guide · ▶ player controls · OK info · 2× OK last channel · 0–9 channel number · Back exit</string>
     <string name="tt_m3u_manage">Manage TV lists</string>

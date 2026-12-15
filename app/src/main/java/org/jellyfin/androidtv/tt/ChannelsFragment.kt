@@ -1,10 +1,10 @@
 package org.jellyfin.androidtv.tt
 
-import android.app.AlertDialog
-import android.content.Context
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -13,37 +13,41 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -60,7 +64,6 @@ import kotlinx.serialization.json.Json
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.constant.Extras
 import org.jellyfin.androidtv.ui.base.Text
-import org.jellyfin.androidtv.ui.base.button.Button
 import org.jellyfin.androidtv.ui.composable.AsyncImage
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
@@ -78,25 +81,12 @@ import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.koin.compose.koinInject
 import java.time.LocalDateTime
-
-
-/** Auswahl der Senderliste (Tuner-Tag) als Dialog. */
-fun showChannelListChooser(context: Context, channelLists: ChannelLists, tags: List<String>, allLabel: String, title: String) {
-	val names = listOf(allLabel) + tags
-	val selected = channelLists.selected.value
-	val current = if (selected.isBlank()) 0 else tags.indexOfFirst { it.equals(selected, true) } + 1
-	AlertDialog.Builder(context)
-		.setTitle(title)
-		.setSingleChoiceItems(names.toTypedArray(), current) { dialog, which ->
-			channelLists.select(if (which == 0) "" else tags[which - 1])
-			dialog.dismiss()
-		}
-		.show()
-}
+import java.util.UUID
 
 /**
- * Live TV – Kanäle (Standardansicht wie in der Weboberfläche): Raster mit Senderlogos (5:3), laufender Sendung
- * und Fortschritt; oben Senderliste, Guide, Multiview und die klassische Übersicht.
+ * Live TV – Kanäle im Aufbau der TV-Listen: links die Senderlisten (Tuner-Tags des Servers, dazu „Alle Sender“,
+ * Programmführer und Übersicht), rechts die Sender der markierten Liste mit Logo, laufender Sendung, Fortschritt,
+ * Restzeit und nächster Sendung. Das Markieren einer Liste wählt sie auch für den Player (Kanal +/−, Senderleiste).
  */
 class ChannelsFragment : Fragment() {
 	/** Zählt jedes Wiedersichtbarwerden (z. B. Zurück aus der Wiedergabe) – dann Fokus neu setzen. */
@@ -118,6 +108,9 @@ class ChannelsFragment : Fragment() {
 	}
 }
 
+/** Eine Senderliste links: Tag ("" = alle Sender), Anzeigename und ihre Sender. */
+private class Liste(val tag: String, val name: String, val channels: List<BaseItemDto>)
+
 @Composable
 private fun ChannelsScreen(folder: BaseItemDto?, resumeTick: kotlinx.coroutines.flow.StateFlow<Int>) {
 	val tick by resumeTick.collectAsState()
@@ -129,25 +122,18 @@ private fun ChannelsScreen(folder: BaseItemDto?, resumeTick: kotlinx.coroutines.
 	val scope = rememberCoroutineScope()
 	val selected by channelLists.selected.collectAsState()
 	var tags by remember { mutableStateOf<List<String>>(emptyList()) }
-	var channels by remember { mutableStateOf<List<BaseItemDto>?>(null) }
-	val gridState = rememberLazyGridState()
-	val first = remember { FocusRequester() }
+	var all by remember { mutableStateOf<List<BaseItemDto>?>(null) }
+	var next by remember { mutableStateOf<Map<UUID, Naechste>>(emptyMap()) }
+	var jetzt by remember { mutableStateOf(LocalDateTime.now()) }
 	val allLabel = stringResource(R.string.tt_all_channels)
-	val chooseTitle = stringResource(R.string.tt_choose_channel_list)
 
 	LaunchedEffect(Unit) {
 		tags = channelLists.loadTags(api)
 		if (selected.isNotBlank() && tags.none { it.equals(selected, true) }) channelLists.select("")
-		// beim ersten Mal nach der Liste fragen (wie in der Weboberfläche)
-		if (tags.size > 1 && !channelLists.hasChosen) showChannelListChooser(context, channelLists, tags, allLabel, chooseTitle)
 	}
 
-	// Kanäle der gewählten Liste; EPG jede Minute aktualisieren
-	// zuletzt behandelte Rückkehr (kein Schlüssel des Fokus-Effekts, sonst bricht er sich selbst ab)
-	var handledTick by remember { mutableStateOf(-1) }
-
-	// bei Listenwechsel und bei jeder Rückkehr sofort neu laden (zuletzt gesehener Sender), danach jede Minute
-	LaunchedEffect(selected, tick) {
+	// alle Sender (mit Tags) laden – bei jeder Rückkehr sofort (zuletzt gesehener Sender), danach jede Minute
+	LaunchedEffect(tick) {
 		while (true) {
 			val loaded = withContext(Dispatchers.IO) {
 				runCatching {
@@ -157,142 +143,300 @@ private fun ChannelsScreen(folder: BaseItemDto?, resumeTick: kotlinx.coroutines.
 						enableImageTypes = setOf(ImageType.PRIMARY),
 						imageTypeLimit = 1,
 						sortBy = setOf(ItemSortBy.SORT_NAME),
-					).content.items.let { channelLists.filter(it, selected) }
+					).content.items
 				}.getOrNull()
 			}
-			if (loaded != null) channels = loaded
+			if (loaded != null) {
+				all = loaded
+				jetzt = LocalDateTime.now()
+			}
 			delay(60_000)
 		}
 	}
 
-	// Fokus beim Öffnen und bei jeder Rückkehr (Zurück aus der Wiedergabe) auf den zuletzt gesehenen Sender:
-	// laut Server (auch wenn im Player umgeschaltet wurde), sonst der zuletzt hier gestartete, sonst der erste
-	var target by remember { mutableStateOf(0) }
-	LaunchedEffect(channels, tick) {
-		val list = channels
-		if (handledTick == tick || list.isNullOrEmpty()) return@LaunchedEffect
-		handledTick = tick
-		val recent = LocalDateTime.now().minusHours(12)
-		val server = list.withIndex()
-			.filter { (_, c) -> c.userData?.lastPlayedDate?.isAfter(recent) == true }
-			.maxByOrNull { (_, c) -> c.userData?.lastPlayedDate!! }
-		val byApp = list.indexOfFirst { it.id.toString() == channelLists.lastChannelId }.takeIf { it >= 0 }
-		// Die Kanalliste kann bis zu 60 s alt sein -> der in der App gemerkte Sender (z. B. aus der Senderleiste
-		// im Player) gewinnt, wenn er neuer ist als der laut Server zuletzt gesehene.
-		val serverAt = server?.value?.userData?.lastPlayedDate?.atZone(java.time.ZoneId.systemDefault())?.toInstant()?.toEpochMilli() ?: 0L
-		target = when {
-			byApp != null && channelLists.lastChannelAt >= serverAt -> byApp
-			server != null -> server.index
-			else -> byApp ?: 0
-		}
-		gridState.scrollToItem(target)
-		// nach dem Wiederaufbau setzt die App den Fokus selbst auf die Leiste – kurz warten, dann übernehmen
-		repeat(20) {
-			withFrameNanos { }
-			delay(50)
-			if (runCatching { first.requestFocus() }.isSuccess && it >= 5) return@LaunchedEffect
-		}
+	// Listen: Tags des Servers, dahinter „Alle Sender“
+	val lists = remember(all, tags, allLabel) {
+		val a = all ?: return@remember null
+		tags.map { Liste(it, it, channelLists.filter(a, it)) } + Liste("", allLabel, a)
 	}
 
-	Column(Modifier.fillMaxSize().padding(horizontal = 48.dp)) {
-		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-			Text(stringResource(R.string.tt_channels), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
-			channels?.let { Text("${it.size}", fontSize = 16.sp, color = Color(0xFF9CA3AF)) }
-			Spacer(Modifier.width(12.dp))
-			if (tags.size > 1) {
-				Button(onClick = { showChannelListChooser(context, channelLists, tags, allLabel, chooseTitle) }) {
-					Text(stringResource(R.string.tt_channel_list_button, selected.ifBlank { allLabel }))
-				}
-			}
-			Button(onClick = { navigation.navigate(Destinations.liveTvGuide) }) { Text(stringResource(R.string.lbl_live_tv_guide)) }
-			Button(onClick = {
+	// nächste Sendung nur für die markierte Liste holen (in Paketen – „Alle Sender“ können Tausende sein);
+	// bei Listenwechsel und bei jedem Neuladen der Sender
+	val shown = lists?.firstOrNull { it.tag.equals(selected, true) } ?: lists?.firstOrNull()
+	LaunchedEffect(shown?.tag, all) {
+		val ids = shown?.channels?.map { it.id } ?: return@LaunchedEffect
+		for (chunk in ids.chunked(500)) loadNextProgrammes(api, chunk)?.let { next = next + it }
+	}
+
+	when {
+		lists == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+			Text(stringResource(R.string.loading), color = Grau, fontSize = 20.sp)
+		}
+		else -> LiveBrowser(
+			lists = lists,
+			selected = lists.indexOfFirst { it.tag.equals(selected, true) }.coerceAtLeast(0),
+			onSelect = { channelLists.select(lists[it].tag) },
+			next = next,
+			jetzt = jetzt,
+			tick = tick,
+			api = api,
+			channelLists = channelLists,
+			onPlay = { c ->
+				channelLists.lastChannelId = c.id.toString()
+				playbackHelper.retrieveAndPlay(c.id, false, context)
+			},
+			onGuide = { navigation.navigate(Destinations.liveTvGuide) },
+			onOverview = {
 				scope.launch {
 					val live = folder ?: withContext(Dispatchers.IO) {
 						runCatching { api.userViewsApi.getUserViews().content.items.firstOrNull { it.collectionType == CollectionType.LIVETV } }.getOrNull()
 					}
 					if (live != null) navigation.navigate(Destinations.librarySmartScreen(live))
 				}
-			}) { Text(stringResource(R.string.tt_overview)) }
-		}
-		Spacer(Modifier.height(16.dp))
-
-		LazyVerticalGrid(
-			columns = GridCells.Fixed(5),
-			state = gridState,
-			horizontalArrangement = Arrangement.spacedBy(20.dp),
-			verticalArrangement = Arrangement.spacedBy(20.dp),
-			contentPadding = PaddingValues(bottom = 48.dp, top = 6.dp, start = 6.dp, end = 6.dp),
-		) {
-			itemsIndexed(channels.orEmpty(), key = { _, c -> c.id }) { index, c ->
-				ChannelCard(
-					api = api,
-					channel = c,
-					modifier = if (index == target) Modifier.focusRequester(first) else Modifier,
-					onClick = {
-						channelLists.lastChannelId = c.id.toString()
-						playbackHelper.retrieveAndPlay(c.id, false, context)
-					},
-				)
-			}
-		}
+			},
+		)
 	}
 }
 
 @Composable
-private fun ChannelCard(api: ApiClient, channel: BaseItemDto, modifier: Modifier, onClick: () -> Unit) {
-	var focused by remember { mutableStateOf(false) }
-	Column(
-		modifier
-			.onFocusChanged { focused = it.isFocused }
-			.onPreviewKeyEvent { e ->
-				val code = e.nativeKeyEvent.keyCode
-				if (e.type == KeyEventType.KeyUp &&
-					isOk(code)
-				) {
-					onClick(); true
-				} else false
+private fun LiveBrowser(
+	lists: List<Liste>,
+	selected: Int,
+	onSelect: (Int) -> Unit,
+	next: Map<UUID, Naechste>,
+	jetzt: LocalDateTime,
+	tick: Int,
+	api: ApiClient,
+	channelLists: ChannelLists,
+	onPlay: (BaseItemDto) -> Unit,
+	onGuide: () -> Unit,
+	onOverview: () -> Unit,
+) {
+	val scope = rememberCoroutineScope()
+	val catState = rememberLazyListState()
+	val chState = rememberLazyListState()
+	val catRequesters = remember(lists.size) { List(lists.size) { FocusRequester() } }
+	val channels = lists.getOrNull(selected)?.channels.orEmpty()
+	val chRequesters = remember(channels.size, selected) { List(channels.size) { FocusRequester() } }
+	var focusedChannel by remember(selected) { mutableIntStateOf(0) }
+
+	suspend fun focusChannel(index: Int) {
+		if (index !in chRequesters.indices) return
+		if (chState.layoutInfo.visibleItemsInfo.none { it.index == index }) chState.scrollToItem((index - 2).coerceAtLeast(0))
+		chRequesters[index].requestFocusSoon()
+	}
+
+	suspend fun focusCategory() {
+		if (selected !in catRequesters.indices) return
+		if (catState.layoutInfo.visibleItemsInfo.none { it.index == selected }) catState.scrollToItem(selected)
+		catRequesters[selected].requestFocusSoon()
+	}
+
+	// andere Liste markiert: Senderspalte von oben zeigen (der erste Lauf beim Öffnen übernimmt der Fokus-Effekt)
+	var shownList by remember { mutableIntStateOf(selected) }
+	LaunchedEffect(selected) {
+		if (selected != shownList) { shownList = selected; chState.scrollToItem(0) }
+	}
+
+	// Fokus beim Öffnen und bei jeder Rückkehr aus der Wiedergabe auf den zuletzt gesehenen Sender der Liste:
+	// laut Server (auch wenn im Player umgeschaltet wurde) oder der in der App gemerkte, je nachdem was neuer ist
+	var handledTick by remember { mutableIntStateOf(-1) }
+	LaunchedEffect(tick, channels.isNotEmpty()) {
+		if (handledTick == tick || channels.isEmpty()) return@LaunchedEffect
+		handledTick = tick
+		val recent = LocalDateTime.now().minusHours(12)
+		val server = channels.withIndex()
+			.filter { (_, c) -> c.userData?.lastPlayedDate?.isAfter(recent) == true }
+			.maxByOrNull { (_, c) -> c.userData?.lastPlayedDate!! }
+		val byApp = channels.indexOfFirst { it.id.toString() == channelLists.lastChannelId }.takeIf { it >= 0 }
+		val serverAt = server?.value?.userData?.lastPlayedDate?.atZone(java.time.ZoneId.systemDefault())?.toInstant()?.toEpochMilli() ?: 0L
+		val target = when {
+			byApp != null && channelLists.lastChannelAt >= serverAt -> byApp
+			server != null -> server.index
+			else -> byApp
+		}
+		// nach dem Wiederaufbau setzt die App den Fokus selbst auf die obere Leiste – kurz warten, dann übernehmen
+		delay(250)
+		if (target != null) {
+			focusedChannel = target
+			focusChannel(target)
+		} else focusCategory()
+	}
+
+	Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, bottom = 16.dp)) {
+		Row(Modifier.weight(1f)) {
+			// Senderlisten
+			LazyColumn(
+				state = catState,
+				modifier = Modifier.width(330.dp).fillMaxHeight(),
+				contentPadding = PaddingValues(vertical = 8.dp),
+				verticalArrangement = Arrangement.spacedBy(6.dp),
+			) {
+				itemsIndexed(lists, key = { _, l -> "tag:" + l.tag }) { index, liste ->
+					var focused by remember { mutableStateOf(false) }
+					val (c1, c2) = KategorieFarben[index % KategorieFarben.size]
+					Row(
+						Modifier
+							.fillMaxWidth()
+							.focusRequester(catRequesters[index])
+							.onFocusChanged { focused = it.isFocused; if (it.isFocused && index != selected) onSelect(index) }
+							.onPreviewKeyEvent { e ->
+								if (e.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT || isOk(e.nativeKeyEvent.keyCode)) {
+									if (e.type == KeyEventType.KeyDown) scope.launch {
+										focusChannel(focusedChannel.coerceIn(0, (channels.size - 1).coerceAtLeast(0)))
+									}
+									true
+								} else false
+							}
+							.background(
+								when {
+									focused -> Color(0xFF374151)
+									index == selected -> Color(0xFF1F2937)
+									else -> Color.Transparent
+								},
+								RoundedCornerShape(10.dp),
+							)
+							.border(if (focused) 2.dp else 0.dp, if (focused) Akzent else Color.Transparent, RoundedCornerShape(10.dp))
+							.focusable()
+							.padding(horizontal = 10.dp, vertical = 8.dp),
+						verticalAlignment = Alignment.CenterVertically,
+					) {
+						Box(
+							Modifier.size(44.dp).background(Brush.linearGradient(listOf(c1, c2)), RoundedCornerShape(10.dp)),
+							contentAlignment = Alignment.Center,
+						) {
+							Image(
+								painterResource(R.drawable.ic_tt_cat_live_tv), null,
+								modifier = Modifier.size(28.dp), colorFilter = ColorFilter.tint(Color.White),
+							)
+						}
+						Spacer(Modifier.width(12.dp))
+						Column(Modifier.weight(1f)) {
+							Text(liste.name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+							Text(stringResource(R.string.tt_pluto_channel_count, liste.channels.size), color = Grau, fontSize = 13.sp)
+						}
+					}
+				}
+				// Programmführer und klassische Übersicht als letzte Einträge
+				item(key = "_guide") { ExtraEntry("▦", stringResource(R.string.lbl_live_tv_guide), onGuide) }
+				item(key = "_overview") { ExtraEntry("☰", stringResource(R.string.tt_overview), onOverview) }
 			}
-			.focusable()
-	) {
-		val tag = channel.imageTags?.get(ImageType.PRIMARY)
-		Box(
-			Modifier
-				.fillMaxWidth()
-				.aspectRatio(5f / 3f)
-				.border(if (focused) 3.dp else 0.dp, if (focused) Akzent else Color.Transparent, RoundedCornerShape(12.dp))
-				.padding(if (focused) 3.dp else 0.dp),
-			contentAlignment = Alignment.Center,
-		) {
-			if (tag != null) {
-				AsyncImage(
-					url = api.imageApi.getItemImageUrl(itemId = channel.id, imageType = ImageType.PRIMARY, tag = tag, maxHeight = 240),
-					aspectRatio = 5f / 3f,
-					modifier = Modifier.fillMaxSize(),
-				)
-			} else {
-				Box(Modifier.fillMaxSize().background(Color(0xFF1F2937), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-					Text(channel.name.orEmpty(), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.padding(8.dp))
+
+			Spacer(Modifier.width(24.dp))
+
+			// Sender der Liste
+			LazyColumn(
+				state = chState,
+				modifier = Modifier.weight(1f).fillMaxHeight(),
+				contentPadding = PaddingValues(vertical = 8.dp),
+				verticalArrangement = Arrangement.spacedBy(6.dp),
+			) {
+				itemsIndexed(channels, key = { _, c -> c.id }) { index, channel ->
+					var focused by remember { mutableStateOf(false) }
+					// OK wurde hier gedrückt (nicht nur losgelassen, z. B. nach OK auf „Live TV“ in der Leiste)
+					var okDown by remember { mutableStateOf(false) }
+					Row(
+						Modifier
+							.fillMaxWidth()
+							.focusRequester(chRequesters.getOrElse(index) { FocusRequester() })
+							.onFocusChanged { focused = it.isFocused; if (it.isFocused) focusedChannel = index else okDown = false }
+							.onPreviewKeyEvent { e ->
+								val code = e.nativeKeyEvent.keyCode
+								when {
+									code == KeyEvent.KEYCODE_DPAD_LEFT -> {
+										if (e.type == KeyEventType.KeyDown) scope.launch { focusCategory() }
+										true
+									}
+									isOk(code) -> {
+										if (e.type == KeyEventType.KeyDown) okDown = true
+										else if (e.type == KeyEventType.KeyUp && okDown) { okDown = false; onPlay(channel) }
+										true
+									}
+									// Kanal +/− bzw. Bild auf/ab: seitenweise blättern
+									pageStep(code) != null -> {
+										if (e.type == KeyEventType.KeyDown && channels.isNotEmpty()) {
+											val page = (chState.layoutInfo.visibleItemsInfo.size - 1).coerceAtLeast(1)
+											val target = (index + pageStep(code)!! * page).coerceIn(0, channels.lastIndex)
+											scope.launch { chState.scrollToItem((target - 2).coerceAtLeast(0)); focusChannel(target) }
+										}
+										true
+									}
+									else -> false
+								}
+							}
+							.background(if (focused) Color(0xFF374151) else Color(0xFF111827), RoundedCornerShape(10.dp))
+							.border(if (focused) 2.dp else 0.dp, if (focused) Akzent else Color.Transparent, RoundedCornerShape(10.dp))
+							.focusable()
+							.padding(10.dp),
+						verticalAlignment = Alignment.CenterVertically,
+					) {
+						LiveChannelRow(api, channel, next[channel.id], jetzt)
+					}
 				}
 			}
 		}
-		val p = channel.currentProgram
-		Fortschritt(anteil(p?.startDate, p?.endDate), Modifier.padding(top = 4.dp).fillMaxWidth())
-		Text(
-			listOfNotNull(channel.channelNumber, channel.name).joinToString("  "),
-			modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-			color = if (focused) Color.White else Color(0xFFE5E7EB), fontSize = 15.sp, fontWeight = FontWeight.Bold,
-			maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-		)
-		if (p?.name != null) {
-			Text(
-				p.name!!, modifier = Modifier.fillMaxWidth(), color = Color(0xFFBFC5CE), fontSize = 13.sp,
-				maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-			)
-			Text(
-				listOfNotNull(p.startDate?.format(uhr), p.endDate?.format(uhr)).joinToString(" – "),
-				modifier = Modifier.fillMaxWidth(), color = Color(0xFF9CA3AF), fontSize = 12.sp, textAlign = TextAlign.Center,
-			)
-		}
+		Text(stringResource(R.string.tt_live_list_hint), color = Grau, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
 	}
 }
 
+/** Zusatzeintrag unter den Senderlisten (Programmführer, Übersicht). */
+@Composable
+private fun ExtraEntry(symbol: String, label: String, onClick: () -> Unit) {
+	var focused by remember { mutableStateOf(false) }
+	var okDown by remember { mutableStateOf(false) }
+	Row(
+		Modifier
+			.fillMaxWidth()
+			.onFocusChanged { focused = it.isFocused; if (!it.isFocused) okDown = false }
+			.onPreviewKeyEvent { e ->
+				if (isOk(e.nativeKeyEvent.keyCode)) {
+					if (e.type == KeyEventType.KeyDown) okDown = true
+					else if (e.type == KeyEventType.KeyUp && okDown) { okDown = false; onClick() }
+					true
+				} else false
+			}
+			.background(if (focused) Color(0xFF374151) else Color.Transparent, RoundedCornerShape(10.dp))
+			.border(if (focused) 2.dp else 0.dp, if (focused) Akzent else Color.Transparent, RoundedCornerShape(10.dp))
+			.focusable()
+			.padding(horizontal = 10.dp, vertical = 12.dp),
+		verticalAlignment = Alignment.CenterVertically,
+	) {
+		Text(symbol, color = Color.White, fontSize = 22.sp, modifier = Modifier.width(44.dp), textAlign = TextAlign.Center)
+		Spacer(Modifier.width(12.dp))
+		Text(label, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+	}
+}
+
+/** Senderzeile wie bei den TV-Listen: Logo, Nummer/Name, laufende Sendung mit Restzeit und Fortschritt, danach. */
+@Composable
+private fun RowScope.LiveChannelRow(api: ApiClient, channel: BaseItemDto, danach: Naechste?, jetzt: LocalDateTime) {
+	Box(
+		Modifier.width(112.dp).height(63.dp).background(Color(0xFF1F2937), RoundedCornerShape(8.dp)).padding(6.dp),
+		contentAlignment = Alignment.Center,
+	) {
+		val tag = channel.imageTags?.get(ImageType.PRIMARY)
+		if (tag != null) AsyncImage(
+			url = api.imageApi.getItemImageUrl(itemId = channel.id, imageType = ImageType.PRIMARY, tag = tag, maxHeight = 120),
+			aspectRatio = 5f / 3f,
+			modifier = Modifier.fillMaxSize(),
+		) else Text(channel.name.orEmpty().take(2), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+	}
+	Spacer(Modifier.width(14.dp))
+	Column(Modifier.weight(1f)) {
+		Text(
+			listOfNotNull(channel.channelNumber, channel.name).joinToString("  "),
+			color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+		)
+		val p = channel.currentProgram?.takeIf { it.name != null && it.endDate?.isAfter(jetzt) != false }
+		if (p != null) {
+			val zeit = listOfNotNull(p.startDate?.format(uhr), p.endDate?.format(uhr)).joinToString("–")
+			val rest = p.endDate?.let { " · " + restzeit((java.time.Duration.between(jetzt, it).seconds + 59) / 60) }.orEmpty()
+			Text("$zeit  ${p.name}$rest", color = Color(0xFFE5E7EB), fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+			Fortschritt(anteil(p.startDate, p.endDate), Modifier.padding(top = 4.dp).width(260.dp), hoehe = 4.dp, spur = SpurDunkel)
+		} else Text(stringResource(R.string.tt_pluto_no_programme), color = Grau, fontSize = 15.sp)
+		if (danach?.name != null) Text(
+			stringResource(R.string.tt_pluto_next, danach.start?.format(uhr).orEmpty(), danach.name),
+			color = Grau, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+		)
+	}
+}

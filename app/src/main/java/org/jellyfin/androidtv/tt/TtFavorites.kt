@@ -75,6 +75,12 @@ object TtFavorites {
 		persist()
 	}
 
+	/** Zuletzt gespielter Sender eines Angebots (Sender-ID) oder null. */
+	fun lastPlayed(provider: TtFastProvider): String? {
+		val source = sources.entries.firstOrNull { it.value === provider }?.key ?: return null
+		return _recent.value.firstOrNull { it.startsWith("$source|") }?.substringAfter('|')
+	}
+
 	/** Geladene Senderliste eines Angebots merken (vom normalen Senderbildschirm). */
 	fun remember(provider: TtFastProvider, channels: List<PlutoChannel>) {
 		val source = sources.entries.firstOrNull { it.value === provider }?.key ?: return

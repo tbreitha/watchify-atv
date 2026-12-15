@@ -37,6 +37,13 @@ internal val uhr: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm").withZ
 internal fun isOk(code: Int) =
 	code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER
 
+/** Seitenweise blättern: Kanal + / Bild ab = vorwärts (+1), Kanal − / Bild auf = zurück (−1), sonst null. */
+internal fun pageStep(code: Int): Int? = when (code) {
+	KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_DOWN -> 1
+	KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_UP -> -1
+	else -> null
+}
+
 /**
  * Fokus setzen, sobald das Ziel aufgebaut ist: bis zu 20 Frames lang versuchen (Listen und Spalten entstehen
  * erst nach dem nächsten Frame). true = Fokus sitzt.
