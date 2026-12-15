@@ -6,6 +6,9 @@ import android.util.Xml
 import androidx.compose.ui.graphics.Color
 import androidx.media3.common.MimeTypes
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
@@ -116,6 +119,7 @@ object TtM3uTv : TtFastProvider {
 		lists.forEach { array.put(JSONObject().put("name", it.name).put("url", it.url).put("epg", it.epg ?: "")) }
 		context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, array.toString()).apply()
 		_lists.value = lists
+		TtListenSpeicher.angebote.remove(this)
 	}
 
 	// ---------- Laden ----------
@@ -125,26 +129,32 @@ object TtM3uTv : TtFastProvider {
 		if (lists.isEmpty()) return@withContext emptyList()
 		val result = ArrayList<PlutoChannel>()
 		val ids = HashMap<String, String>()
-		var failures = 0
-		for (list in lists) {
-			runCatching {
-				val text = String(download(list.url, MAX_LIST_BYTES), Charsets.UTF_8)
-				val channels = parse(text)
-				// eigene EPG-Adresse hat Vorrang vor der aus dem Listenkopf
-				val epgSources = list.epg?.trim()?.takeIf { it.isNotEmpty() }?.let { listOf(it) } ?: epgUrls(text)
-				val epg = loadEpg(epgSources, channels)
-				for (c in channels) {
-					// mehrere Listen: Listenname vor der Gruppe, damit gleich benannte Gruppen getrennt bleiben
-					val group = c.group ?: "Alle Sender"
-					val category = if (lists.size > 1) "${list.name} · $group" else group
-					val id = "m3u:" + sha1("${list.url}|${c.url}").take(16)
-					if (id in ids) continue
-					ids[id] = c.url
-					result += PlutoChannel(id, c.name, c.number, category, c.logo, epg[c.url].orEmpty())
+		// alle Listen gleichzeitig laden (Download, Zerlegen, Programm); Reihenfolge bleibt die der Listen
+		val loaded = coroutineScope {
+			lists.map { list ->
+				async {
+					runCatching {
+						val text = String(download(list.url, MAX_LIST_BYTES), Charsets.UTF_8)
+						val channels = parse(text)
+						// eigene EPG-Adresse hat Vorrang vor der aus dem Listenkopf
+						val epgSources = list.epg?.trim()?.takeIf { it.isNotEmpty() }?.let { listOf(it) } ?: epgUrls(text)
+						channels to loadEpg(epgSources, channels)
+					}.onFailure { Log.w(LOG_TAG, "Liste ${list.name} nicht ladbar", it) }.getOrNull()
 				}
-			}.onFailure {
-				failures++
-				Log.w(LOG_TAG, "Liste ${list.name} nicht ladbar", it)
+			}.awaitAll()
+		}
+		var failures = 0
+		lists.zip(loaded).forEach { (list, data) ->
+			if (data == null) { failures++; return@forEach }
+			val (channels, epg) = data
+			for (c in channels) {
+				// mehrere Listen: Listenname vor der Gruppe, damit gleich benannte Gruppen getrennt bleiben
+				val group = c.group ?: "Alle Sender"
+				val category = if (lists.size > 1) "${list.name} · $group" else group
+				val id = "m3u:" + sha1("${list.url}|${c.url}").take(16)
+				if (id in ids) continue
+				ids[id] = c.url
+				result += PlutoChannel(id, c.name, c.number, category, c.logo, epg[c.url].orEmpty())
 			}
 		}
 		// keine einzige Liste erreichbar -> Fehler (Bildschirm bietet „Erneut versuchen“)

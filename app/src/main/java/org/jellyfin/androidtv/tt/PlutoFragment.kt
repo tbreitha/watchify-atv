@@ -143,7 +143,7 @@ internal fun PlutoScreen(provider: TtFastProvider, toolbar: @Composable () -> Un
 	val appContext = LocalContext.current
 	remember { TtFavorites.init(appContext) }
 	val favorites by TtFavorites.favorites.collectAsState()
-	var channels by remember { mutableStateOf<List<PlutoChannel>?>(null) }
+	var channels by remember { mutableStateOf(TtListenSpeicher.angebote[provider]) }
 	var failed by remember { mutableStateOf(false) }
 	var loadTick by remember { mutableIntStateOf(0) }
 	var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -160,6 +160,18 @@ internal fun PlutoScreen(provider: TtFastProvider, toolbar: @Composable () -> Un
 	var selectedCategory by remember { mutableIntStateOf(0) }
 	// Sender, auf den nach dem Verlassen des Players der Fokus zurückgeht
 	var returnTo by remember { mutableStateOf<String?>(null) }
+	// zuletzt gespielten Sender dieses Angebots (auch nach Neustart) einmal vormarkieren, sobald Sender da sind
+	var premarked by remember { mutableStateOf(false) }
+	fun premark(list: List<PlutoChannel>) {
+		if (premarked) return
+		premarked = true
+		if (provider === TtFavoritesTv) return
+		TtFavorites.lastPlayed(provider)?.let { id -> list.firstOrNull { it.id == id } }?.let { last ->
+			list.map { it.category }.distinct().indexOf(last.category).takeIf { it >= 0 }?.let { selectedCategory = it }
+			returnTo = last.id
+		}
+	}
+	remember { channels?.let { premark(it) } }
 	// Zurück wurde gerade verarbeitet: Loslassen bzw. doppelt gelieferte Taste (Android 16) nicht als zweites Zurück werten
 	var backHandledAt by remember { mutableLongStateOf(0L) }
 	var backGuard by remember { mutableStateOf(false) }
@@ -172,14 +184,9 @@ internal fun PlutoScreen(provider: TtFastProvider, toolbar: @Composable () -> Un
 		while (true) {
 			runCatching { provider.load() }
 				.onSuccess { list ->
-					// beim ersten Laden: zuletzt gespielten Sender dieses Angebots (auch nach Neustart) vormarkieren
-					if (channels == null && returnTo == null && provider !== TtFavoritesTv) {
-						TtFavorites.lastPlayed(provider)?.let { id -> list.firstOrNull { it.id == id } }?.let { last ->
-							list.map { it.category }.distinct().indexOf(last.category).takeIf { it >= 0 }?.let { selectedCategory = it }
-							returnTo = last.id
-						}
-					}
+					premark(list)
 					channels = list; failed = false; TtFavorites.remember(provider, list)
+					TtListenSpeicher.angebote[provider] = list
 				}
 				.onFailure { if (channels == null) failed = true }
 			delay(provider.reloadMs)

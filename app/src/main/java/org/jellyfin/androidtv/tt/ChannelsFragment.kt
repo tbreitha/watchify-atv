@@ -57,6 +57,9 @@ import androidx.compose.ui.unit.sp
 import androidx.fragment.app.Fragment
 import androidx.fragment.compose.content
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -122,8 +125,10 @@ private fun ChannelsScreen(folder: BaseItemDto?, resumeTick: kotlinx.coroutines.
 	val scope = rememberCoroutineScope()
 	val selected by channelLists.selected.collectAsState()
 	var tags by remember { mutableStateOf<List<String>>(emptyList()) }
-	var all by remember { mutableStateOf<List<BaseItemDto>?>(null) }
-	var next by remember { mutableStateOf<Map<UUID, Naechste>>(emptyMap()) }
+	val konto = remember(api) { "${api.baseUrl}|${api.accessToken}".hashCode().toString() }
+	val gespeichert = TtListenSpeicher.liveKonto == konto
+	var all by remember { mutableStateOf(if (gespeichert) TtListenSpeicher.liveSender else null) }
+	var next by remember { mutableStateOf(if (gespeichert) TtListenSpeicher.liveNaechste else emptyMap()) }
 	var jetzt by remember { mutableStateOf(LocalDateTime.now()) }
 	val allLabel = stringResource(R.string.tt_all_channels)
 
@@ -132,8 +137,20 @@ private fun ChannelsScreen(folder: BaseItemDto?, resumeTick: kotlinx.coroutines.
 		if (selected.isNotBlank() && tags.none { it.equals(selected, true) }) channelLists.select("")
 	}
 
-	// alle Sender (mit Tags) laden – bei jeder Rückkehr sofort (zuletzt gesehener Sender), danach jede Minute
+	// alle Sender (mit Tags) laden – bei jeder Rückkehr sofort (zuletzt gesehener Sender), danach jede Minute.
+	// Noch nichts da (erster Aufruf seit App-Start): erst schnell ohne laufende Sendung (Server ~0,3 s statt ~2 s)
 	LaunchedEffect(tick) {
+		if (all == null) withContext(Dispatchers.IO) {
+			runCatching {
+				api.liveTvApi.getLiveTvChannels(
+					addCurrentProgram = false,
+					fields = setOf(ItemFields.TAGS),
+					enableImageTypes = setOf(ImageType.PRIMARY),
+					imageTypeLimit = 1,
+					sortBy = setOf(ItemSortBy.SORT_NAME),
+				).content.items
+			}.getOrNull()
+		}?.let { if (all == null) all = it }
 		while (true) {
 			val loaded = withContext(Dispatchers.IO) {
 				runCatching {
@@ -148,6 +165,8 @@ private fun ChannelsScreen(folder: BaseItemDto?, resumeTick: kotlinx.coroutines.
 			}
 			if (loaded != null) {
 				all = loaded
+				TtListenSpeicher.liveKonto = konto
+				TtListenSpeicher.liveSender = loaded
 				jetzt = LocalDateTime.now()
 			}
 			delay(60_000)
@@ -165,7 +184,11 @@ private fun ChannelsScreen(folder: BaseItemDto?, resumeTick: kotlinx.coroutines.
 	val shown = lists?.firstOrNull { it.tag.equals(selected, true) } ?: lists?.firstOrNull()
 	LaunchedEffect(shown?.tag, all) {
 		val ids = shown?.channels?.map { it.id } ?: return@LaunchedEffect
-		for (chunk in ids.chunked(500)) loadNextProgrammes(api, chunk)?.let { next = next + it }
+		// Pakete gleichzeitig abfragen
+		coroutineScope {
+			ids.chunked(500).map { chunk -> async { loadNextProgrammes(api, chunk) } }.awaitAll()
+		}.filterNotNull().forEach { next = next + it }
+		TtListenSpeicher.liveNaechste = next
 	}
 
 	when {

@@ -82,3 +82,15 @@ internal fun restzeit(minuten: Long): String {
 	return if (min < 60) stringResource(R.string.tt_pluto_remaining_min, min)
 	else stringResource(R.string.tt_pluto_remaining_hours, min / 60, min % 60)
 }
+
+/**
+ * Zuletzt geladene Senderlisten im Speicher (solange die App läuft): Beim erneuten Öffnen eines Bildschirms
+ * stehen die Sender sofort da, frische Daten kommen im Hintergrund.
+ */
+internal object TtListenSpeicher {
+	val angebote = java.util.concurrent.ConcurrentHashMap<TtFastProvider, List<PlutoChannel>>()
+	/** Live TV: gehört zum angemeldeten Konto [liveKonto] (Server + Zugangsschlüssel), sonst nicht verwenden. */
+	@Volatile var liveKonto: String? = null
+	@Volatile var liveSender: List<org.jellyfin.sdk.model.api.BaseItemDto>? = null
+	@Volatile var liveNaechste: Map<java.util.UUID, Naechste> = emptyMap()
+}
