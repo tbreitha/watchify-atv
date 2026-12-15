@@ -25,6 +25,8 @@ import java.time.format.DateTimeFormatter
 internal val Akzent = Color(0xFFF97316)
 internal val Grau = Color(0xFF9CA3AF)
 internal val Hell = Color(0xFFBFC5CE)
+/** Markierung „Umschalt-Timer“ im Programm. */
+internal val TimerFarbe = Color(0xFF38BDF8)
 
 /** Balkenhintergrund: dezent über dem Bild bzw. dunkelgrau im Infokasten. */
 internal val SpurHell = Color(0x33FFFFFF)

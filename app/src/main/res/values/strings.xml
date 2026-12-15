@@ -735,6 +735,16 @@
     <string name="tt_detail_switch">Switch</string>
     <string name="tt_detail_remind">Remind me</string>
     <string name="tt_detail_remind_remove">Remove reminder</string>
+    <string name="tt_detail_timer">Switch timer</string>
+    <string name="tt_detail_timer_remove">Remove switch timer</string>
+    <string name="tt_timer_set">Switch timer set: %1$s at %2$s</string>
+    <string name="tt_timer_removed">Switch timer removed</string>
+    <string name="tt_timer_title">Switch timer</string>
+    <string name="tt_timer_message">„%1$s“ starts on %2$s.\nSwitching in %3$d s …</string>
+    <string name="tt_timer_now">Switch now</string>
+    <string name="tt_timer_cancel">Cancel</string>
+    <string name="tt_timer_switching">Switch timer: „%1$s“ on %2$s</string>
+    <string name="tt_fast_detail_hint_timer">OK switch timer (switches at the start) · ▲▼ scroll · ◀/Back close</string>
     <string name="tt_reminder_set">Reminder set: %1$s at %2$s</string>
     <string name="tt_reminder_removed">Reminder removed</string>
     <string name="tt_reminder_title">Reminder</string>

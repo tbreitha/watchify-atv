@@ -92,6 +92,20 @@ private enum class FreeTab { M3U, FAV, PLUTO, SAMSUNG, RAKUTEN }
 @Composable
 private fun FreeTvContent(unreachable: Boolean, serverName: String?, onJellyfin: () -> Unit) {
 	var tab by rememberSaveable { mutableStateOf(FreeTab.M3U) }
+	// Umschalt-Timer für ein anderes Angebot: dessen Reiter öffnen (der Bildschirm spielt den Sender dann ab)
+	androidx.compose.runtime.DisposableEffect(Unit) {
+		val handler: (String) -> Boolean = { source ->
+			when (source) {
+				"m3u" -> FreeTab.M3U
+				"pluto" -> FreeTab.PLUTO
+				"samsung" -> FreeTab.SAMSUNG
+				"rakuten" -> FreeTab.RAKUTEN
+				else -> null
+			}?.let { tab = it; true } ?: false
+		}
+		TtReminders.freeTvTabHandler = handler
+		onDispose { if (TtReminders.freeTvTabHandler === handler) TtReminders.freeTvTabHandler = null }
+	}
 	val toolbar: @Composable () -> Unit = {
 		FreeTvToolbar(tab, { tab = it }, unreachable, serverName, onJellyfin)
 	}

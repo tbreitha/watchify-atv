@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -68,6 +69,7 @@ private const val AUTO_HIDE_MS = 30_000L
  */
 @Composable
 internal fun FastChannelPanel(
+	provider: TtFastProvider,
 	title: String,
 	channels: List<PlutoChannel>,
 	current: String,
@@ -76,6 +78,7 @@ internal fun FastChannelPanel(
 	onExit: () -> Unit,
 ) {
 	val scope = rememberCoroutineScope()
+	val context = androidx.compose.ui.platform.LocalContext.current
 	val listState = rememberLazyListState()
 	val requesters = remember(channels) { List(channels.size) { FocusRequester() } }
 	var focusedIndex by remember { mutableIntStateOf(channels.indexOfFirst { it.id == current }.coerceAtLeast(0)) }
@@ -135,8 +138,20 @@ internal fun FastChannelPanel(
 								if (down) scope.launch { detailScroll.animateScrollTo((detailScroll.value - 300).coerceAtLeast(0)) }
 							KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_CHANNEL_UP ->
 								if (down) scope.launch { detailScroll.animateScrollTo(detailScroll.value + 300) }
+							// laufende Sendung: umschalten; künftige: Umschalt-Timer an/aus (schaltet zum Beginn selbst um)
 							KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER ->
-								if (!down && d.start <= System.currentTimeMillis()) epg?.let { onPick(it.id) }
+								if (!down) epg?.let { ch ->
+									if (d.start <= System.currentTimeMillis()) onPick(ch.id)
+									else {
+										val set = TtReminders.toggleFastTimer(provider, ch, d)
+										android.widget.Toast.makeText(
+											context,
+											if (set) context.getString(R.string.tt_timer_set, d.title, uhr.format(Instant.ofEpochMilli(d.start)))
+											else context.getString(R.string.tt_timer_removed),
+											android.widget.Toast.LENGTH_SHORT,
+										).show()
+									}
+								}
 						}
 						return@onPreviewKeyEvent true
 					}
@@ -206,6 +221,7 @@ internal fun FastChannelPanel(
 			// Programm des markierten Senders
 			epg?.let { ch ->
 				Programme(
+					provider = provider,
 					channel = ch,
 					now = now,
 					focus = epgFocus,
@@ -213,7 +229,7 @@ internal fun FastChannelPanel(
 					modifier = Modifier.padding(start = 600.dp).width(epgWidth).fillMaxHeight(),
 				)
 				// Details liegen über der Programmspalte (die Spalte bleibt, damit der Fokus dort bleibt)
-				detail?.let { p -> Detail(ch, p, now, detailScroll, Modifier.padding(start = 600.dp).width(epgWidth).fillMaxHeight()) }
+				detail?.let { p -> Detail(provider, ch, p, now, detailScroll, Modifier.padding(start = 600.dp).width(epgWidth).fillMaxHeight()) }
 			}
 		}
 	}
@@ -250,7 +266,7 @@ private fun RowScope.Line(c: PlutoChannel, now: Long) {
 
 /** Programm rechts neben der Liste: laufende und kommende Sendungen; die markierte zeigt ihre Beschreibung. */
 @Composable
-private fun Programme(channel: PlutoChannel, now: Long, focus: FocusRequester, onOpen: (PlutoProgramme) -> Unit, modifier: Modifier) {
+private fun Programme(provider: TtFastProvider, channel: PlutoChannel, now: Long, focus: FocusRequester, onOpen: (PlutoProgramme) -> Unit, modifier: Modifier) {
 	val programmes = remember(channel, now) { channel.programmes.filter { it.stop > now } }
 	Column(modifier.padding(top = 28.dp, bottom = 20.dp, end = 28.dp)) {
 		Text(
@@ -293,6 +309,10 @@ private fun Programme(channel: PlutoChannel, now: Long, focus: FocusRequester, o
 							fontSize = 15.sp, color = if (running) Akzent else Color(0xFFD1D5DB), fontWeight = FontWeight.Bold,
 						)
 						Spacer(Modifier.width(12.dp))
+						// blauer Punkt = Umschalt-Timer gesetzt
+						if (TtReminders.fastId(provider, channel, p)?.let { id -> TtReminders.all.any { it.programId == id } } == true) {
+							Box(Modifier.padding(end = 6.dp).size(9.dp).background(TimerFarbe, RoundedCornerShape(50)))
+						}
 						Text(p.title, fontSize = 16.sp, color = Color.White, fontWeight = if (running) FontWeight.Bold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
 					}
 					if (running) Fortschritt(anteil(p.start, p.stop, now), Modifier.padding(top = 4.dp).fillMaxWidth())
@@ -308,13 +328,30 @@ private fun Programme(channel: PlutoChannel, now: Long, focus: FocusRequester, o
 
 /** Sendungsdetails: Sender, Zeit, Titel, Episode, Fortschritt und der ganze Beschreibungstext (▲▼ blättert). */
 @Composable
-private fun Detail(channel: PlutoChannel, p: PlutoProgramme, now: Long, scroll: ScrollState, modifier: Modifier) {
+private fun Detail(provider: TtFastProvider, channel: PlutoChannel, p: PlutoProgramme, now: Long, scroll: ScrollState, modifier: Modifier) {
 	val running = p.start <= now && now < p.stop
+	val future = p.start > now
+	val timer = future && TtReminders.fastId(provider, channel, p)?.let { id -> TtReminders.all.any { it.programId == id } } == true
 	Column(modifier.background(Color(0xFF0B1220)).padding(top = 28.dp, bottom = 20.dp, end = 28.dp, start = 4.dp)) {
 		Text(if (channel.number > 0) "${channel.number}  ${channel.name}" else channel.name, fontSize = 16.sp, color = Hell, maxLines = 1)
-		Text(stringResource(if (running) R.string.tt_fast_detail_hint_switch else R.string.tt_live_detail_hint), fontSize = 13.sp, color = Hell)
-		if (running) Text(
-			stringResource(R.string.tt_detail_switch), fontSize = 15.sp, color = Color.White, fontWeight = FontWeight.Bold,
+		Text(
+			stringResource(
+				when {
+					running -> R.string.tt_fast_detail_hint_switch
+					future -> R.string.tt_fast_detail_hint_timer
+					else -> R.string.tt_live_detail_hint
+				}
+			),
+			fontSize = 13.sp, color = Hell,
+		)
+		if (running || future) Text(
+			stringResource(
+				when {
+					running -> R.string.tt_detail_switch
+					timer -> R.string.tt_detail_timer_remove
+					else -> R.string.tt_detail_timer
+				}
+			), fontSize = 15.sp, color = Color.White, fontWeight = FontWeight.Bold,
 			modifier = Modifier
 				.padding(top = 10.dp)
 				.background(Color(0xCCF97316), RoundedCornerShape(8.dp))

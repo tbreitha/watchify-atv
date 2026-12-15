@@ -435,6 +435,15 @@ private fun Panel(
 						.show()
 				} else run()
 			}
+			DetailAction.TIMER -> {
+				val set = TtReminders.toggleTimer(p, ch)
+				android.widget.Toast.makeText(
+					context,
+					if (set) context.getString(R.string.tt_timer_set, p.name.orEmpty(), p.startDate?.format(uhr).orEmpty())
+					else context.getString(R.string.tt_timer_removed),
+					android.widget.Toast.LENGTH_SHORT,
+				).show()
+			}
 			DetailAction.REMIND -> {
 				val set = TtReminders.toggle(p, ch)
 				android.widget.Toast.makeText(
@@ -630,7 +639,7 @@ private fun Panel(
 }
 
 /** Knöpfe in den Sendungsdetails. */
-private enum class DetailAction { SWITCH, REMIND, RECORD, RECORD_SERIES }
+private enum class DetailAction { SWITCH, REMIND, TIMER, RECORD, RECORD_SERIES }
 
 /**
  * Mögliche Knöpfe für eine Sendung: laufend = Umschalten, künftig = Erinnern; solange sie nicht vorbei ist und der
@@ -641,7 +650,11 @@ private fun detailActions(p: BaseItemDto): List<DetailAction> {
 	val running = p.startDate?.isAfter(now) == false
 	return buildList {
 		if (running) add(DetailAction.SWITCH)
-		if (p.startDate?.isAfter(now) == true) add(DetailAction.REMIND)
+		if (p.startDate?.isAfter(now) == true) {
+			add(DetailAction.REMIND)
+			// Umschalt-Timer direkt vor „Aufnehmen“: schaltet zum Beginn selbst um
+			add(DetailAction.TIMER)
+		}
 		if (p.endDate?.isAfter(now) != false && TtDvr.canRecord()) {
 			add(DetailAction.RECORD)
 			if (p.isSeries == true || p.seriesTimerId != null) add(DetailAction.RECORD_SERIES)
@@ -732,7 +745,9 @@ private fun Epg(
 							Text(zeit, fontSize = 15.sp, color = if (running) Akzent else Color(0xFFD1D5DB), fontWeight = FontWeight.Bold)
 							Spacer(Modifier.width(12.dp))
 							if (p.timerId != null) Marker(Aufnahme)
-if (TtReminders.all.any { it.programId == p.id.toString() }) Marker(Akzent)
+							// Punkte: rot = Aufnahme, orange = Erinnerung, blau = Umschalt-Timer
+							if (TtReminders.all.any { it.programId == p.id.toString() && !it.autoSwitch }) Marker(Akzent)
+							if (TtReminders.all.any { it.programId == p.id.toString() && it.autoSwitch }) Marker(TimerFarbe)
 							Text(p.name.orEmpty(), fontSize = 16.sp, color = Color.White, fontWeight = if (running) FontWeight.Bold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
 						}
 						if (running) {
@@ -777,7 +792,10 @@ private fun Detail(
 					val label = when (a) {
 						DetailAction.SWITCH -> stringResource(R.string.tt_detail_switch)
 						DetailAction.REMIND -> stringResource(
-							if (TtReminders.all.any { it.programId == p.id.toString() }) R.string.tt_detail_remind_remove else R.string.tt_detail_remind
+							if (TtReminders.all.any { it.programId == p.id.toString() && !it.autoSwitch }) R.string.tt_detail_remind_remove else R.string.tt_detail_remind
+						)
+						DetailAction.TIMER -> stringResource(
+							if (TtReminders.all.any { it.programId == p.id.toString() && it.autoSwitch }) R.string.tt_detail_timer_remove else R.string.tt_detail_timer
 						)
 						DetailAction.RECORD -> stringResource(if (p.timerId != null) R.string.lbl_cancel_recording else R.string.lbl_record)
 						DetailAction.RECORD_SERIES -> stringResource(if (p.seriesTimerId != null) R.string.lbl_cancel_series else R.string.lbl_record_series)

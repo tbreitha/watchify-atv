@@ -735,6 +735,16 @@
     <string name="tt_detail_switch">Umschalten</string>
     <string name="tt_detail_remind">Erinnern</string>
     <string name="tt_detail_remind_remove">Erinnerung entfernen</string>
+    <string name="tt_detail_timer">Umschalt-Timer</string>
+    <string name="tt_detail_timer_remove">Umschalt-Timer entfernen</string>
+    <string name="tt_timer_set">Umschalt-Timer gesetzt: %1$s um %2$s</string>
+    <string name="tt_timer_removed">Umschalt-Timer entfernt</string>
+    <string name="tt_timer_title">Umschalt-Timer</string>
+    <string name="tt_timer_message">„%1$s“ beginnt auf %2$s.\nUmschalten in %3$d s …</string>
+    <string name="tt_timer_now">Jetzt umschalten</string>
+    <string name="tt_timer_cancel">Abbrechen</string>
+    <string name="tt_timer_switching">Umschalt-Timer: „%1$s“ auf %2$s</string>
+    <string name="tt_fast_detail_hint_timer">OK Umschalt-Timer (schaltet zum Beginn um) · ▲▼ blättern · ◀/Zurück schließen</string>
     <string name="tt_reminder_set">Erinnerung gesetzt: %1$s um %2$s</string>
     <string name="tt_reminder_removed">Erinnerung entfernt</string>
     <string name="tt_reminder_title">Erinnerung</string>

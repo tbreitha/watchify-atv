@@ -217,6 +217,28 @@ internal fun PlutoScreen(provider: TtFastProvider, toolbar: @Composable () -> Un
 
 	BackHandler(enabled = playing != null || backGuard) { if (playing != null) closePlayer() }
 
+	// Umschalt-Timer: in diesem Bildschirm umschalten (nur solange er sichtbar ist); vorgemerkten Sender beim Laden spielen
+	val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+	fun playTimer(source: String, channelId: String): Boolean {
+		val key = if (provider === TtFavoritesTv) "$source|$channelId"
+		else if (TtFavorites.sources[source] === provider) channelId else return false
+		val ch = channels?.firstOrNull { it.id == key } ?: return false
+		play(PlutoPlaying(ch.category, ch.id))
+		return true
+	}
+	DisposableEffect(provider) {
+		val handler: (String, String) -> Boolean = { source, id ->
+			lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) && playTimer(source, id)
+		}
+		TtReminders.fastSwitchHandler = handler
+		onDispose { if (TtReminders.fastSwitchHandler === handler) TtReminders.fastSwitchHandler = null }
+	}
+	LaunchedEffect(channels) {
+		if (channels == null) return@LaunchedEffect
+		val source = TtFavorites.sources.entries.firstOrNull { it.value === provider }?.key ?: return@LaunchedEffect
+		TtReminders.takePending(source)?.let { playTimer(source, it) }
+	}
+
 	Box(
 		Modifier
 			.fillMaxSize()
@@ -691,6 +713,7 @@ private fun PlutoPlayer(
 		if (showInfo && channel != null && !panelOpen) PlayerInfo(provider, channel, now, Modifier.align(Alignment.BottomCenter))
 
 		if (panelOpen) FastChannelPanel(
+			provider = provider,
 			title = channel?.category ?: provider.title,
 			channels = channels,
 			current = channelId,
