@@ -814,5 +814,14 @@
     <string name="tt_lib_order_moving">▲ ▼ move · OK done</string>
     <string name="tt_lib_order_saved">Library order saved</string>
     <string name="tt_lib_order_failed">Could not save the library order</string>
+    <string name="tt_folders_play_all">Play all</string>
+    <string name="tt_folders_shuffle">Shuffle</string>
+    <string name="tt_folders_empty">No tracks in this folder</string>
+    <string name="tt_folders_error">Folder could not be loaded</string>
+    <string name="tt_folders_count">%1$d folders · %2$d tracks</string>
+    <string name="tt_folders_not_playable">This file cannot be played here</string>
+    <string name="tt_folders_setting">Home screen: folders</string>
+    <string name="tt_folders_setting_on">Home screen shows the folders as on the NAS (same setting as in the web interface)</string>
+    <string name="tt_folders_setting_off">Home screen shows the recently added music</string>
     <string name="tt_bar_reset">Restore default order</string>
 </resources>

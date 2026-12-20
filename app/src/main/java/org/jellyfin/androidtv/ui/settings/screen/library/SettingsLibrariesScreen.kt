@@ -22,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.Text
+import org.jellyfin.androidtv.ui.base.form.Checkbox
 import org.jellyfin.androidtv.ui.base.list.ListButton
 import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
@@ -42,6 +43,7 @@ fun SettingsLibrariesScreen() {
 	val context = LocalContext.current
 	val viewModel = koinViewModel<SettingsLibrariesScreenViewModel>()
 	val userViews by viewModel.userViews.collectAsState()
+	val folderLibraries by viewModel.folderLibraries.collectAsState()
 	var moving by remember { mutableStateOf<UUID?>(null) }
 
 	val drop = rememberUpdatedState {
@@ -70,6 +72,8 @@ fun SettingsLibrariesScreen() {
 			val allowGridView = viewModel.allowGridView(userView.collectionType)
 			val displayPreferencesId = userView.displayPreferencesId
 			val isLiveTv = userView.collectionType == CollectionType.LIVETV
+			val isMusic = userView.collectionType == CollectionType.MUSIC
+			val folders = userView.id in folderLibraries
 			val canOpen = isLiveTv || (allowGridView && displayPreferencesId != null)
 			val isMoving = moving == userView.id
 			var longOk by remember { mutableStateOf(false) }
@@ -79,12 +83,20 @@ fun SettingsLibrariesScreen() {
 				leadingContent = {
 					Icon(painterResource(if (isLiveTv) R.drawable.ic_guide else R.drawable.ic_folder), contentDescription = null)
 				},
-				headingContent = { Text(if (isMoving) "▲ ▼  $name" else name) },
-				captionContent = if (isMoving) ({ Text(stringResource(R.string.tt_lib_order_moving)) }) else null,
+				headingContent = { Text(if (isMoving) "▲ ▼  $name" else if (isMusic) "$name – ${stringResource(R.string.tt_folders_setting)}" else name) },
+				captionContent = when {
+					isMoving -> ({ Text(stringResource(R.string.tt_lib_order_moving)) })
+					isMusic -> ({ Text(stringResource(if (folders) R.string.tt_folders_setting_on else R.string.tt_folders_setting_off)) })
+					else -> null
+				},
+				trailingContent = if (isMusic && !isMoving) ({ Checkbox(checked = folders) }) else null,
 				// nicht deaktivieren, sonst ließe sich die Bibliothek nicht fokussieren und damit nicht verschieben
 				onClick = {
 					if (moving != null) return@ListButton
-					if (isLiveTv) router.push(Routes.LIVETV_GUIDE_OPTIONS)
+					if (isMusic) viewModel.toggleFolders(userView.id) { ok ->
+						if (!ok) Toast.makeText(context, R.string.tt_lib_order_failed, Toast.LENGTH_SHORT).show()
+					}
+					else if (isLiveTv) router.push(Routes.LIVETV_GUIDE_OPTIONS)
 					else if (canOpen) router.push(
 						Routes.LIBRARIES_DISPLAY,
 						mapOf("itemId" to userView.id.toString(), "displayPreferencesId" to displayPreferencesId!!)

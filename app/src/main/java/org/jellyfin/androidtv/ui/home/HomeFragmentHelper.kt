@@ -21,8 +21,8 @@ class HomeFragmentHelper(
 	private val userRepository: UserRepository,
 	private val userPreferences: UserPreferences,
 ) {
-	fun loadRecentlyAdded(userViews: Collection<BaseItemDto>): HomeFragmentRow {
-		return HomeFragmentLatestRow(userRepository, userViews)
+	fun loadRecentlyAdded(userViews: Collection<BaseItemDto>, folderLibraries: Set<java.util.UUID> = emptySet()): HomeFragmentRow {
+		return HomeFragmentLatestRow(userRepository, userViews, folderLibraries)
 	}
 
 	fun loadResume(title: String, includeMediaTypes: Collection<MediaType>): HomeFragmentRow {

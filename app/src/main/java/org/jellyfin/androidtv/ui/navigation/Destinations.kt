@@ -116,6 +116,10 @@ object Destinations {
 	val rakuten = fragmentDestination<org.jellyfin.androidtv.tt.RakutenFragment>()
 	val favorites = fragmentDestination<org.jellyfin.androidtv.tt.FavoritesFragment>()
 	val m3u = fragmentDestination<org.jellyfin.androidtv.tt.M3uFragment>()
+	fun ttMusicFolder(id: UUID, name: String) = fragmentDestination<org.jellyfin.androidtv.tt.MusicFoldersFragment> {
+		putString(org.jellyfin.androidtv.tt.MusicFoldersFragment.ARG_ID, id.toString())
+		putString(org.jellyfin.androidtv.tt.MusicFoldersFragment.ARG_NAME, name)
+	}
 	fun ttChannels(folder: BaseItemDto? = null) = fragmentDestination<org.jellyfin.androidtv.tt.ChannelsFragment> {
 		if (folder != null) putString(Extras.Folder, Json.encodeToString(folder))
 	}

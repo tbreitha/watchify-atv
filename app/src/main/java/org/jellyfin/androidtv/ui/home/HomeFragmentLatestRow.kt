@@ -16,6 +16,8 @@ import org.jellyfin.sdk.model.api.request.GetLatestMediaRequest
 class HomeFragmentLatestRow(
 	private val userRepository: UserRepository,
 	private val userViews: Collection<BaseItemDto>,
+	// Tuner-Tags: Musikbibliotheken mit Ansicht „Verzeichnisse“ → Ordnerzeile statt „Kürzlich hinzugefügt“
+	private val folderLibraries: Set<java.util.UUID> = emptySet(),
 ) : HomeFragmentRow {
 	override fun addToRowsAdapter(context: Context, cardPresenter: CardPresenter, rowsAdapter: MutableObjectAdapter<Row>) {
 		// Get configuration (to find excluded items)
@@ -26,6 +28,7 @@ class HomeFragmentLatestRow(
 		userViews
 			.filterNot { item -> item.collectionType in EXCLUDED_COLLECTION_TYPES || item.id in latestItemsExcludes }
 			.map { item ->
+				if (item.id in folderLibraries) return@map org.jellyfin.androidtv.tt.HomeFragmentNasFoldersRow(item)
 				// Create query and add it to a new row
 				val request = GetLatestMediaRequest(
 					fields = ItemRepository.browseFields,

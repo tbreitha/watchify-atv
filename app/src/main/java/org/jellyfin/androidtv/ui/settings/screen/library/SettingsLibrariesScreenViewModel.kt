@@ -23,12 +23,30 @@ class SettingsLibrariesScreenViewModel(
 	val userViews: StateFlow<List<BaseItemDto>> = _userViews.asStateFlow()
 	private var savedOrder: List<UUID> = emptyList()
 
+	// Tuner-Tags: Musikbibliotheken mit Startseiten-Ansicht „Verzeichnisse“ (gleiche Einstellung wie im Web)
+	private val _folderLibraries = MutableStateFlow<Set<UUID>>(emptySet())
+	val folderLibraries: StateFlow<Set<UUID>> = _folderLibraries.asStateFlow()
+
 	init {
 		viewModelScope.launch {
 			runCatching { userViewsRepository.views.first().toList() }.getOrNull()?.let {
 				_userViews.value = it
 				savedOrder = it.map { view -> view.id }
+				_folderLibraries.value = org.jellyfin.androidtv.tt.TtMusicFolders.enabledLibraries(api, it)
 			}
+		}
+	}
+
+	fun toggleFolders(id: UUID, onResult: (Boolean) -> Unit) {
+		val on = id !in _folderLibraries.value
+		viewModelScope.launch {
+			val ok = org.jellyfin.androidtv.tt.TtMusicFolders.setEnabled(api, id, on)
+			if (ok) {
+				_folderLibraries.value = if (on) _folderLibraries.value + id else _folderLibraries.value - id
+				// Startseite neu aufbauen
+				TtLibraryOrder.bump()
+			}
+			onResult(ok)
 		}
 	}
 

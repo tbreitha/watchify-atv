@@ -20,6 +20,9 @@ object TtLibraryOrder {
 	private val _version = MutableStateFlow(0)
 	val version: StateFlow<Int> = _version.asStateFlow()
 
+	/** Startseite neu aufbauen lassen (z. B. nach Umschalten der Musik-Ansicht „Verzeichnisse“). */
+	fun bump() { _version.value++ }
+
 	/**
 	 * [ordered] = angezeigte Bibliotheken in neuer Reihenfolge. Nicht angezeigte (z. B. Bücher/Ordner) kommen
 	 * in ihrer bisherigen Reihenfolge dahinter.

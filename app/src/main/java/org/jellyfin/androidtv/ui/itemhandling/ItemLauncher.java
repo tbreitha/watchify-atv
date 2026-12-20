@@ -35,6 +35,13 @@ public class ItemLauncher {
         switch (rowItem.getBaseRowType()) {
             case BaseItem:
                 BaseItemDto baseItem = rowItem.getBaseItem();
+                // Tuner-Tags: Musik-Ordner von der Startseite → Ordner-Bildschirm (wie auf dem NAS)
+                if (rowItem instanceof org.jellyfin.androidtv.tt.TtNasFolderRowItem && baseItem != null) {
+                    if (Utils.isTrue(baseItem.isFolder())) {
+                        navigationRepository.getValue().navigate(Destinations.INSTANCE.ttMusicFolder(baseItem.getId(), baseItem.getName() != null ? baseItem.getName() : ""));
+                        return;
+                    }
+                }
                 try {
                     Timber.i("Item selected: %s (%s)", baseItem.getName(), baseItem.getType().toString());
                 } catch (Exception e) {
