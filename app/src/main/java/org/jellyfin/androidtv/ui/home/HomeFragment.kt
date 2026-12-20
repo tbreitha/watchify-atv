@@ -8,6 +8,8 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,7 +56,9 @@ class HomeFragment : Fragment() {
 			// issue we add custom behavior that only allows focus exit when the current selected row is the first one. Additionally when
 			// we do switch the focus, we reset the leanback state so it won't cause weird behavior when focus is regained
 			var rowsSupportFragment by remember { mutableStateOf<HomeRowsFragment?>(null) }
-			AndroidFragment<HomeRowsFragment>(
+			// Tuner-Tags: Reihenfolge der Bibliotheken geändert → Zeilen neu aufbauen (Meine Medien, Neueste …)
+			val libraryOrder by org.jellyfin.androidtv.tt.TtLibraryOrder.version.collectAsState()
+			key(libraryOrder) { AndroidFragment<HomeRowsFragment>(
 				modifier = Modifier
 					.focusGroup()
 					.focusRequester(rowsFocusRequester)
@@ -74,7 +78,7 @@ class HomeFragment : Fragment() {
 				onUpdate = { fragment ->
 					rowsSupportFragment = fragment
 				}
-			)
+			) }
 		}
 	}
 

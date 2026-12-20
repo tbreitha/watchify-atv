@@ -810,5 +810,9 @@
     <string name="tt_bar_hidden">Hidden</string>
     <string name="tt_bar_moving">▲ ▼ move · OK done</string>
     <string name="tt_bar_multiview_note">Shown (only with more than one channel list)</string>
+    <string name="tt_lib_order_hint">OK = display options · OK long (or Menu) = lift, then ▲ ▼ to move, OK to drop. The order is saved on the server and used on the home screen.</string>
+    <string name="tt_lib_order_moving">▲ ▼ move · OK done</string>
+    <string name="tt_lib_order_saved">Library order saved</string>
+    <string name="tt_lib_order_failed">Could not save the library order</string>
     <string name="tt_bar_reset">Restore default order</string>
 </resources>

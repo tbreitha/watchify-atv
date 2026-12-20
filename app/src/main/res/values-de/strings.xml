@@ -810,5 +810,9 @@
     <string name="tt_bar_hidden">Ausgeblendet</string>
     <string name="tt_bar_moving">▲ ▼ verschieben · OK fertig</string>
     <string name="tt_bar_multiview_note">Sichtbar (nur bei mehr als einer Senderliste)</string>
+    <string name="tt_lib_order_hint">OK = Anzeigeoptionen · OK lang (oder Menü) = anheben, dann ▲ ▼ verschieben, OK ablegen. Die Reihenfolge wird am Server gespeichert und gilt auch auf der Startseite.</string>
+    <string name="tt_lib_order_moving">▲ ▼ verschieben · OK fertig</string>
+    <string name="tt_lib_order_saved">Reihenfolge der Bibliotheken gespeichert</string>
+    <string name="tt_lib_order_failed">Reihenfolge konnte nicht gespeichert werden</string>
     <string name="tt_bar_reset">Standard wiederherstellen</string>
 </resources>
