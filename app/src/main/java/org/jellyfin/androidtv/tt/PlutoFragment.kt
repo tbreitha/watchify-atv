@@ -41,6 +41,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -261,13 +262,26 @@ internal fun PlutoScreen(provider: TtFastProvider, toolbar: @Composable () -> Un
 						Text(stringResource(R.string.tt_fast_error, provider.title), color = Color.White, fontSize = 20.sp)
 						Spacer(Modifier.height(16.dp))
 						val retry = remember { FocusRequester() }
-						Button(onClick = { failed = false; loadTick++ }, modifier = Modifier.focusRequester(retry)) {
-							Text(stringResource(R.string.tt_pluto_retry))
+						Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+							Button(onClick = { failed = false; loadTick++ }, modifier = Modifier.focusRequester(retry)) {
+								Text(stringResource(R.string.tt_pluto_retry))
+							}
+							// eigene TV-Listen: falsche/unerreichbare Adresse muss sich hier korrigieren lassen
+							if (onManage != null) Button(onClick = onManage) { Text(stringResource(R.string.tt_m3u_manage)) }
 						}
 						LaunchedEffect(Unit) { runCatching { retry.requestFocus() } }
 					}
-					list == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+					list == null -> Column(
+						Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+					) {
 						Text(stringResource(R.string.tt_fast_loading, provider.title), color = Grau, fontSize = 20.sp)
+						// Laden kann bei nicht erreichbarer Adresse lange dauern – Verwaltung schon jetzt erreichbar
+						if (onManage != null) {
+							Spacer(Modifier.height(16.dp))
+							val manage = remember { FocusRequester() }
+							Button(onClick = onManage, modifier = Modifier.focusRequester(manage)) { Text(stringResource(R.string.tt_m3u_manage)) }
+							LaunchedEffect(Unit) { runCatching { manage.requestFocus() } }
+						}
 					}
 					list.isEmpty() && provider === TtFavoritesTv -> Box(Modifier.fillMaxSize().padding(48.dp), contentAlignment = Alignment.Center) {
 						Text(stringResource(R.string.tt_fav_empty), color = Grau, fontSize = 20.sp)
@@ -283,6 +297,8 @@ internal fun PlutoScreen(provider: TtFastProvider, toolbar: @Composable () -> Un
 						onReturned = { returnTo = null },
 						onPlay = { category, channel -> play(PlutoPlaying(category, channel.id)) },
 						onManage = onManage,
+						// nur eine eigene TV-Liste: Fokus gleich auf die Sender
+						directToChannels = provider === TtM3uTv && TtM3uTv.lists.value.size == 1,
 					)
 				}
 			}
@@ -323,6 +339,7 @@ private fun PlutoBrowser(
 	onReturned: () -> Unit,
 	onPlay: (String, PlutoChannel) -> Unit,
 	onManage: (() -> Unit)? = null,
+	directToChannels: Boolean = false,
 ) {
 	val scope = rememberCoroutineScope()
 	val catState = rememberLazyListState()
@@ -336,18 +353,44 @@ private fun PlutoBrowser(
 	var longOk by remember { mutableStateOf(false) }
 	// OK wurde auf einem Sender gedrückt (Loslassen ohne Drücken, z. B. nach OK in der oberen Leiste, spielt nicht ab)
 	var okDown by remember { mutableStateOf(false) }
+	// ein Sender hat gerade den Fokus / Benutzer hat schon selbst eine Taste gedrückt (Anfangsfokus dann nicht mehr setzen)
+	var channelFocused by remember { mutableStateOf(false) }
+	var userMoved by remember { mutableStateOf(false) }
 
-	// Anfangsfokus: zurück aus dem Player auf den zuletzt gespielten Sender, sonst auf die gewählte Kategorie
+	// Anfangsfokus: zuletzt gespielte Gruppe + Sender (auch beim Öffnen über die obere Leiste und zurück aus dem Player),
+	// bei nur einer eigenen Liste ohne gemerkten Sender gleich der erste Sender, sonst die gewählte Kategorie.
+	// Mehrfach nachfassen: beim Aufbau kann kurz eine Kategorie bzw. die Leiste den Fokus bekommen und die Auswahl verstellen.
+	val curCategory by rememberUpdatedState(selectedCategory)
+	val curCategories by rememberUpdatedState(categories)
+	val curChRequesters by rememberUpdatedState(chRequesters)
 	LaunchedEffect(Unit) {
-		val back = returnTo?.let { id -> channels.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }
-		if (back != null) {
-			focusedChannel = back
-			focusItem(chState, chRequesters, back)
-			onReturned()
-		} else focusItem(catState, catRequesters, selectedCategory)
+		val targetCat = selectedCategory
+		val targetId = returnTo
+		if (targetId == null && !directToChannels) {
+			focusItem(catState, catRequesters, targetCat)
+			return@LaunchedEffect
+		}
+		val started = SystemClock.uptimeMillis()
+		while (!userMoved && SystemClock.uptimeMillis() - started < 1500) {
+			if (curCategory != targetCat) onSelectCategory(targetCat)
+			withFrameNanos { }
+			withFrameNanos { }
+			val list = curCategories.getOrNull(targetCat)?.second.orEmpty()
+			if (list.isEmpty()) break
+			val idx = targetId?.let { id -> list.indexOfFirst { it.id == id } }?.takeIf { it >= 0 } ?: 0
+			if (!(channelFocused && focusedChannel == idx && curCategory == targetCat)) {
+				focusedChannel = idx
+				focusItem(chState, curChRequesters, idx)
+			}
+			delay(150)
+		}
+		onReturned()
 	}
 
-	Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, bottom = 16.dp)) {
+	Column(
+		Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, bottom = 16.dp)
+			.onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown) userMoved = true; false },
+	) {
 		Row(Modifier.weight(1f)) {
 			// Kategorien
 			LazyColumn(
@@ -363,7 +406,7 @@ private fun PlutoBrowser(
 						Modifier
 							.fillMaxWidth()
 							.focusRequester(catRequesters[index])
-							.onFocusChanged { focused = it.isFocused; if (it.isFocused) onSelectCategory(index) }
+							.onFocusChanged { focused = it.isFocused; if (it.isFocused) { channelFocused = false; onSelectCategory(index) } }
 							.onPreviewKeyEvent { e ->
 								if (e.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT || isOk(e.nativeKeyEvent.keyCode)) {
 									if (e.type == KeyEventType.KeyDown) scope.launch {
@@ -439,7 +482,7 @@ private fun PlutoBrowser(
 						Modifier
 							.fillMaxWidth()
 							.focusRequester(chRequesters.getOrElse(index) { FocusRequester() })
-							.onFocusChanged { focused = it.isFocused; if (it.isFocused) focusedChannel = index }
+							.onFocusChanged { focused = it.isFocused; if (it.isFocused) { focusedChannel = index; channelFocused = true } }
 							.onPreviewKeyEvent { e ->
 								val code = e.nativeKeyEvent.keyCode
 								when {
