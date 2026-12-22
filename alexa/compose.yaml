@@ -12,6 +12,11 @@ services:
     environment:
       TZ: Europe/Berlin
       PORT: "8795"
+    volumes:
+      - daten:/data          # merkt sich, welcher Echo welchen Fernseher steuert
     ports:
       - "8795:8795"
     restart: unless-stopped
+
+volumes:
+  daten:

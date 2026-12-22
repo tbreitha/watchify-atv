@@ -11,6 +11,7 @@ Ein kleiner, selbst gehosteter Alexa-Skill für Watchify ATV:
 | „Alexa, sag Watchify, lauter“ · „… drei Stufen leiser“ · „… Lautstärke auf 20“ | Lautstärke¹ |
 | „Alexa, sag Watchify, Ton aus“ · „… Ton an“ | Stummschalten¹ |
 | „Alexa, sag Watchify, schalte aus“ | Fernseher aus¹ |
+| „Alexa, sag Watchify, das ist das Wohnzimmer“ · „… welcher Raum ist das?“ | diesen Echo einem Fernseher zuordnen (siehe [Mehrere Fernseher](#7-mehrere-fernseher--räume)) |
 
 ¹ nur mit Home Assistant (siehe unten). Ist der Fernseher aus oder läuft eine andere App, schaltet Home Assistant
 ihn ein, startet Watchify und führt den Befehl danach aus.
@@ -124,12 +125,30 @@ data:
   activity: watchify://sender/Das Erste
 ```
 
+## 7. Mehrere Fernseher / Räume
+
+Jeder Echo (auch Dot, Show, Fire TV Cube) schickt Alexa eine feste Geräte-ID mit. Der Dienst merkt sich, welcher Echo
+welchen Fernseher steuert – so schaltet der Echo im Wohnzimmer den Wohnzimmer-Fernseher um und der Dot im
+Schlafzimmer den im Schlafzimmer.
+
+1. In `.env` den ersten Fernseher benennen und eindeutig machen: `RAUM=Wohnzimmer`, `JF_DEVICE=<Gerätename>`
+   (Jellyfin → Dashboard → Aktivität), dazu wie gehabt `HA_REMOTE`/`HA_PLAYER`.
+2. Jeden weiteren Fernseher als eigene Zeile eintragen:
+   `RAUM_SCHLAFZIMMER=jf=<Gerätename>,remote=remote.<…>,player=media_player.<…>` – dann `docker compose up -d`.
+   Im Log steht beim Start z. B. `Räume: Wohnzimmer (Standard), Schlafzimmer`.
+3. An jedem Echo einmal sagen: **„Alexa, sag Watchify, das ist das Schlafzimmer“**. Prüfen mit
+   „Alexa, sag Watchify, welcher Raum ist das?“
+
+Die Zuordnung liegt im Docker-Volume `daten` (`/data/echos.json`) und überlebt Updates. Echos ohne Zuordnung steuern
+den Standard-Raum (`RAUM`).
+
 ## Fehlersuche
 
 | Problem | Lösung |
 |---|---|
 | Alexa: „Watchify ist auf dem Fernseher gerade nicht geöffnet“ | Watchify starten (oder Home Assistant einrichten); in Jellyfin muss unter *Aktivität* eine Sitzung „Watchify ATV“ zu sehen sein |
-| Mehrere Fernseher | `JF_DEVICE` auf den Gerätenamen der richtigen Sitzung setzen |
+| Falscher Fernseher reagiert | Echo zuordnen („das ist das Wohnzimmer“), `JF_DEVICE` bzw. `jf=` muss genau dem Gerätenamen in Jellyfin entsprechen |
+| „Ich konnte mir das nicht merken“ | Das Volume für `/data` fehlt oder ist nicht beschreibbar (der Dienst läuft als Benutzer 65532) |
 | „Ich habe … nicht gefunden“ | Titel so sagen, wie er in Jellyfin heißt; der Jellyfin-Benutzer der TV-Sitzung muss den Film sehen dürfen |
 | Log: „Abgelehnt: Zeitstempel zu alt“ | Uhrzeit des Docker-Hosts prüfen (NTP) |
 | Log: „Abgelehnt: …“ mit Signatur-/Zertifikatsfehler | Der Proxy darf den Anfrage-Body nicht verändern; `VERIFY=0` nur kurz zum lokalen Testen |

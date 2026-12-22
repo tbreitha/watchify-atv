@@ -50,6 +50,42 @@
           ]
         },
         {
+          "name": "RaumIntent",
+          "slots": [
+            {
+              "name": "raum",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "das ist das {raum}",
+            "das ist der {raum}",
+            "das ist die {raum}",
+            "du bist im {raum}",
+            "du stehst im {raum}",
+            "dieses gerät ist im {raum}",
+            "dieser echo ist im {raum}",
+            "ich bin im {raum}",
+            "steuere den fernseher im {raum}",
+            "steuer den fernseher im {raum}",
+            "nimm den fernseher im {raum}",
+            "raum {raum}"
+          ]
+        },
+        {
+          "name": "WelcherRaumIntent",
+          "slots": [],
+          "samples": [
+            "welcher raum ist das",
+            "welcher raum",
+            "in welchem raum bist du",
+            "welchen fernseher steuerst du",
+            "welcher fernseher ist das",
+            "welchen fernseher",
+            "wo bist du"
+          ]
+        },
+        {
           "name": "FilmIntent",
           "slots": [
             {
