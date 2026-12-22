@@ -1,0 +1,17 @@
+# Watchify – Alexa-Skill-Dienst (siehe README.md in diesem Ordner)
+# Start:  .env anlegen (Vorlage: env.beispiel) und  docker compose up -d
+# Alexa erreicht den Dienst nur über HTTPS (Port 443, gültiges Zertifikat) – davor gehört ein Reverse-Proxy
+# (Caddy, Nginx Proxy Manager, Traefik, Cloudflare Tunnel …), der auf http://<docker-host>:8795 weiterleitet.
+services:
+  alexa-watchify:
+    # baut direkt aus diesem Ordner auf GitHub – kein Klonen nötig
+    build: https://github.com/tbreitha/watchify-atv.git#main:alexa
+    image: alexa-watchify:latest
+    container_name: alexa-watchify
+    env_file: .env
+    environment:
+      TZ: Europe/Berlin
+      PORT: "8795"
+    ports:
+      - "8795:8795"
+    restart: unless-stopped

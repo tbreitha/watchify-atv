@@ -33,8 +33,14 @@ Sister projects: [Watchify for Android Auto](https://github.com/tbreitha/watchif
   tuner tag, fallback channels), but also with a normal Jellyfin server – and **without any server at all**.
 - Installs **next to** the official app (own app id `de.koweco.jellyfin.tv`), built-in update check.
 
+### 🗣️ Alexa voice control
+- *„Alexa, sag Watchify, schalte auf ZDF“* – switch channels, play Jellyfin movies and series, pause, resume, stop,
+  change the volume and turn the TV on/off with an Amazon Echo.
+- Small self-hosted skill service (Docker) with step-by-step setup for the Amazon developer console:
+  **[alexa/](alexa/)** – the skill stays private, no publishing or certification needed.
+
 *Keywords: IPTV player, IPTV client, M3U player, M3U8 player, standalone IPTV app, Android TV IPTV, Google TV IPTV,
-Fire TV IPTV, Fire Stick IPTV, Jellyfin client, Jellyfin Android TV, EPG, XMLTV, TV guide, live TV, HLS, Pluto TV,
+Fire TV IPTV, Fire Stick IPTV, Alexa, Echo voice control, Jellyfin client, Jellyfin Android TV, EPG, XMLTV, TV guide, live TV, HLS, Pluto TV,
 Samsung TV Plus, Rakuten TV, Kotlin, Jetpack Compose.*
 
 ---
@@ -121,6 +127,18 @@ Wird **neben** der offiziellen App installiert (eigene App-Kennung `de.koweco.je
 - **Senderliste wählen** (Tuner-Tags des Servers, z. B. IPTV/SAT) – Kanäle, Guide und Übersicht zeigen nur diese Liste.
 - **Multiview:** zwei Sender nebeneinander, ◀ ▶ wechselt Bild und Ton, OK öffnet die Senderauswahl mit Logo und EPG.
 - **Ausweichsender** über den Server (Schalter in den Live-TV-Einstellungen des Servers).
+
+### Sprachsteuerung mit Alexa
+- **„Alexa, sag Watchify, schalte auf ZDF“** – auch Sender aus eigenen TV-Listen, Pluto TV, Samsung TV Plus und
+  Rakuten TV.
+- **„… spiele den Film Inception“**, **„… spiele die Serie Dark“** (nächste Folge), **„… pause“**, **„… weiter“**,
+  **„… beende den Film“**.
+- Mit Home Assistant (Integration „Android TV Remote“) zusätzlich **„… lauter / leiser / Lautstärke auf 20“**,
+  **„… Ton aus“** und **„… schalte aus“** – ist der Fernseher aus, schaltet Alexa ihn ein, startet Watchify und
+  danach den Sender oder Film.
+- Eigener kleiner Skill-Dienst für Docker, der Skill bleibt privat (kein Veröffentlichen nötig). Compose-Datei,
+  Sprachmodell und Schritt-für-Schritt-Anleitung für die Amazon-Entwicklerkonsole: **[alexa/](alexa/)**.
+- Voraussetzung: Watchify ab tt.56, angemeldet an einem Jellyfin-Server.
 
 ### Auch ohne Jellyfin-Server
 - **Kein Server eingetragen:** Die App startet direkt mit TV-Listen, Pluto TV, Samsung TV Plus und Rakuten TV.

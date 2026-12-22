@@ -1,0 +1,250 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "watchify",
+      "intents": [
+        {
+          "name": "SenderIntent",
+          "slots": [
+            {
+              "name": "sender",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "schalte auf {sender}",
+            "schalt auf {sender}",
+            "schalte um auf {sender}",
+            "schalte bitte auf {sender}",
+            "auf {sender}",
+            "wechsle zu {sender}",
+            "wechsle auf {sender}",
+            "geh auf {sender}",
+            "zeig {sender}",
+            "zeige {sender}",
+            "spiele {sender}",
+            "starte {sender}",
+            "mach {sender} an",
+            "ich will {sender} sehen",
+            "kanal {sender}",
+            "sender {sender}",
+            "programm {sender}"
+          ]
+        },
+        {
+          "name": "AusIntent",
+          "slots": [],
+          "samples": [
+            "schalte aus",
+            "schalt aus",
+            "schalte den fernseher aus",
+            "schalt den fernseher aus",
+            "mach aus",
+            "mach den fernseher aus",
+            "fernseher aus",
+            "ausschalten",
+            "den fernseher ausschalten",
+            "schalte ab",
+            "mach den fernseher ab",
+            "gute nacht"
+          ]
+        },
+        {
+          "name": "FilmIntent",
+          "slots": [
+            {
+              "name": "titel",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "spiele den film {titel}",
+            "spiel den film {titel}",
+            "starte den film {titel}",
+            "zeig den film {titel}",
+            "zeige den film {titel}",
+            "ich will den film {titel} sehen",
+            "film {titel}",
+            "den film {titel}",
+            "spiele film {titel}",
+            "starte film {titel}"
+          ]
+        },
+        {
+          "name": "SerieIntent",
+          "slots": [
+            {
+              "name": "titel",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "spiele die serie {titel}",
+            "spiel die serie {titel}",
+            "starte die serie {titel}",
+            "zeig die serie {titel}",
+            "serie {titel}",
+            "die serie {titel}",
+            "spiele die nächste folge von {titel}",
+            "nächste folge von {titel}"
+          ]
+        },
+        {
+          "name": "PausierenIntent",
+          "slots": [],
+          "samples": [
+            "pausiere",
+            "pausieren",
+            "pausiere den film",
+            "film pausieren",
+            "halt an",
+            "halte an",
+            "anhalten",
+            "halt den film an",
+            "mach pause"
+          ]
+        },
+        {
+          "name": "WeiterIntent",
+          "slots": [],
+          "samples": [
+            "weiter",
+            "fortsetzen",
+            "spiel weiter",
+            "spiele weiter",
+            "weiter abspielen",
+            "film fortsetzen",
+            "mach weiter"
+          ]
+        },
+        {
+          "name": "BeendenIntent",
+          "slots": [],
+          "samples": [
+            "beende den film",
+            "film beenden",
+            "beenden",
+            "wiedergabe beenden",
+            "beende die wiedergabe",
+            "stopp den film",
+            "stoppe den film",
+            "film stoppen",
+            "hör auf zu spielen"
+          ]
+        },
+        {
+          "name": "LauterIntent",
+          "slots": [
+            {
+              "name": "stufen",
+              "type": "AMAZON.NUMBER"
+            }
+          ],
+          "samples": [
+            "lauter",
+            "mach lauter",
+            "etwas lauter",
+            "viel lauter",
+            "{stufen} stufen lauter",
+            "um {stufen} lauter",
+            "mach {stufen} stufen lauter",
+            "ton lauter"
+          ]
+        },
+        {
+          "name": "LeiserIntent",
+          "slots": [
+            {
+              "name": "stufen",
+              "type": "AMAZON.NUMBER"
+            }
+          ],
+          "samples": [
+            "leiser",
+            "mach leiser",
+            "etwas leiser",
+            "viel leiser",
+            "{stufen} stufen leiser",
+            "um {stufen} leiser",
+            "mach {stufen} stufen leiser",
+            "ton leiser"
+          ]
+        },
+        {
+          "name": "LautstaerkeIntent",
+          "slots": [
+            {
+              "name": "wert",
+              "type": "AMAZON.NUMBER"
+            }
+          ],
+          "samples": [
+            "lautstärke auf {wert}",
+            "stelle die lautstärke auf {wert}",
+            "stell die lautstärke auf {wert}",
+            "lautstärke {wert}",
+            "lautstärke auf {wert} prozent",
+            "mach die lautstärke auf {wert}"
+          ]
+        },
+        {
+          "name": "StummIntent",
+          "slots": [],
+          "samples": [
+            "stumm",
+            "stummschalten",
+            "ton aus",
+            "schalte den ton aus",
+            "mach den ton aus",
+            "mute"
+          ]
+        },
+        {
+          "name": "TonAnIntent",
+          "slots": [],
+          "samples": [
+            "ton an",
+            "ton wieder an",
+            "schalte den ton an",
+            "mach den ton an",
+            "stummschaltung aus",
+            "laut"
+          ]
+        },
+        {
+          "name": "AMAZON.HelpIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.StopIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.CancelIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.NoIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.FallbackIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.NavigateHomeIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.PauseIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.ResumeIntent",
+          "samples": []
+        }
+      ],
+      "types": []
+    }
+  }
+}
