@@ -271,9 +271,21 @@ object TtReminders {
 		dialog.show()
 	}
 
-	private fun switchTo(activity: Activity, r: TtReminder) {
-		r.source?.let { src -> switchFast(activity, src, r.channelId); return }
-		val id = runCatching { UUID.fromString(r.channelId) }.getOrNull() ?: return
+	private fun switchTo(activity: Activity, r: TtReminder) = switchChannel(activity, r.source, r.channelId)
+
+	/**
+	 * Sprachbefehl (Alexa): auf einen Sender umschalten – Jellyfin-Sender ([source] = null, [channelId] = Item-ID) oder
+	 * Sender ohne Jellyfin ([source] = m3u/pluto/samsung/rakuten). false = Watchify ist gerade nicht im Vordergrund.
+	 */
+	fun switchChannel(source: String?, channelId: String): Boolean {
+		val activity = resumed?.get() ?: return false
+		switchChannel(activity, source, channelId)
+		return true
+	}
+
+	private fun switchChannel(activity: Activity, source: String?, channelId: String) {
+		source?.let { src -> switchFast(activity, src, channelId); return }
+		val id = runCatching { UUID.fromString(channelId) }.getOrNull() ?: return
 		runCatching { KoinJavaComponent.get<ChannelLists>(ChannelLists::class.java).lastChannelId = id.toString() }
 		if (switchHandler?.invoke(id) != true) {
 			try {

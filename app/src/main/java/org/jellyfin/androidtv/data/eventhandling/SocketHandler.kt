@@ -153,6 +153,9 @@ class SocketHandler(
 				val text by message
 				val string by message
 
+				// Tuner-Tags: Sprachbefehle von außen (Alexa-Skill) kommen als SendString „watchify:…“
+				if (org.jellyfin.androidtv.tt.TtVoiceCommand.handle(context, api, string)) return@onEach
+
 				onDisplayMessage(header, text ?: string)
 			}
 			.launchIn(coroutineScope)
