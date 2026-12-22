@@ -1024,7 +1024,10 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
             playbackControllerContainer.getValue().getPlaybackController().endPlayback();
         }
 
-        closePlayer();
+        // Only navigate back when the app goes to the background. If this fragment is being replaced
+        // (e.g. a new item was started from another device while this player was open), going back
+        // here would pop the new player right after it was opened.
+        if (!isRemoving()) closePlayer();
     }
 
     public void show() {

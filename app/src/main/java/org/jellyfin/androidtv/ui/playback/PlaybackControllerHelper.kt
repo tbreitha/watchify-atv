@@ -6,6 +6,7 @@ import androidx.media3.common.C
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.util.UnstableApi
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentAction
@@ -187,6 +188,10 @@ fun PlaybackController.applyMediaSegments(
 		val mediaSegments = runCatching {
 			mediaSegmentRepository.getSegmentsForItem(item)
 		}.getOrNull().orEmpty()
+
+		// The player may have been closed while the segments were loading (runCatching also swallows the
+		// cancellation of the fragment scope) - touching the released VideoManager would crash the app
+		if (!isActive || mVideoManager == null) return@launch
 
 		for (mediaSegment in mediaSegments) {
 			val action = mediaSegmentRepository.getMediaSegmentAction(mediaSegment)
