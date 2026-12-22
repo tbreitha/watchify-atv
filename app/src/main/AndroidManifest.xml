@@ -152,6 +152,21 @@
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustNothing" />
 
+        <!-- Tuner-Tags: Startlink watchify://sender/<Name> (Home Assistant / Alexa: Fernseher ein + Sender starten) -->
+        <activity
+            android:name=".tt.TtLinkActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="watchify" />
+            </intent-filter>
+        </activity>
+
         <!-- Tuner-Tags: Handy/Tablet-Modus (Weboberfläche des Servers) -->
         <activity
             android:name=".tt.TouchActivity"

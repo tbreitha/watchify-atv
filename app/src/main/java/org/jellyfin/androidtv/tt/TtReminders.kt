@@ -101,6 +101,8 @@ object TtReminders {
 			override fun onActivityResumed(activity: Activity) {
 				resumed = WeakReference(activity)
 				check()
+				// Startlink watchify://sender/… wartet auf die Startseite
+				if (activity is MainActivity) TtVoiceCommand.runPending(activity)
 			}
 
 			override fun onActivityPaused(activity: Activity) {

@@ -54,6 +54,32 @@ object TtVoiceCommand {
 		return true
 	}
 
+	/** Sender aus einem Startlink (watchify://sender/…), der beim nächsten Erscheinen der Startseite gestartet wird. */
+	@Volatile
+	private var pending: String? = null
+
+	/** Startlink annehmen; läuft die Startseite schon, gleich umschalten. */
+	fun link(context: Context, uri: android.net.Uri) {
+		if (uri.host != "sender") return
+		val name = uri.path.orEmpty().trim('/').ifEmpty { uri.getQueryParameter("name").orEmpty() }.trim()
+		if (name.isEmpty()) return
+		Timber.i("Startlink: sender %s", name)
+		pending = name
+	}
+
+	/** Von TtReminders, sobald die Startseite (MainActivity) sichtbar ist: gemerkten Startlink ausführen. */
+	fun runPending(activity: android.app.Activity) {
+		val name = pending ?: return
+		pending = null
+		val api = runCatching { org.koin.java.KoinJavaComponent.get<ApiClient>(ApiClient::class.java) }.getOrNull() ?: return
+		appContext = activity.applicationContext
+		// Startseite kurz fertig aufbauen lassen, dann umschalten
+		MainScope().launch {
+			kotlinx.coroutines.delay(1500)
+			switch(activity.applicationContext, api, name)
+		}
+	}
+
 	/** Vom Senderbildschirm: frisch geladene Liste eines Angebots für die Sprachsuche merken. */
 	fun remember(context: Context, source: String, channels: List<PlutoChannel>) {
 		appContext = context.applicationContext
