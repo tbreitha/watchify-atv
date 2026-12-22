@@ -85,6 +85,8 @@ object TtFavorites {
 	fun remember(provider: TtFastProvider, channels: List<PlutoChannel>) {
 		val source = sources.entries.firstOrNull { it.value === provider }?.key ?: return
 		synchronized(cache) { cache[source] = System.currentTimeMillis() to channels }
+		// Sprachbefehle (Alexa): Senderliste dauerhaft merken – Schreiben nicht im Hauptthread
+		appContext?.let { ctx -> Thread { TtVoiceCommand.remember(ctx, source, channels) }.start() }
 	}
 
 	/** Alle gespeicherten Favoriten ersetzen (Wiederherstellen einer Sicherung). */

@@ -6,7 +6,15 @@ import java.text.Normalizer
  * Tuner-Tags: Sendernamen für Sprachbefehle vergleichen (Alexa-Skill; gleiche Logik wie in der Android-Auto-App) („ZDF neo“ ↔ „ZDFneo HD“, „Kanal 5“ ↔ Nummer 5).
  */
 object TtVoice {
-    class Candidate(val label: String, val name: String, val number: String?, val value: Any)
+    class Candidate(val label: String, val name: String, val number: String?, val value: Any) {
+        // einmal aufbereitet (die Liste wird für viele Anfragen wiederverwendet)
+        internal val normName by lazy { normalize(name) }
+        internal val normLabel by lazy { normalize(label) }
+        internal val nameWords by lazy { words(name) }
+        internal val plainName by lazy { nameWords.filter { it !in FILLER && it !in QUALITY }.joinToString("") }
+    }
+
+    private val NON_WORD = Regex("[^\\p{L}\\p{N}]+")
 
     // Füllwörter, die Assistant im Suchbegriff mitliefern kann
     private val FILLER = setOf(
@@ -24,7 +32,7 @@ object TtVoice {
     private fun words(text: String): List<String> {
         val plain = Normalizer.normalize(text.lowercase(), Normalizer.Form.NFC)
             .replace("+", " plus ")
-            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .replace(NON_WORD, " ")
         return plain.split(' ').filter { it.isNotBlank() }
     }
 
@@ -36,8 +44,8 @@ object TtVoice {
 
     /** Vergleichsform: klein, ohne Satzzeichen, Leerzeichen und Qualitätskennungen (HD, SD …). */
     /** [query] (ohne Leerzeichen) entspricht einer Folge ganzer Wörter im Namen. */
-    private fun wholeWords(name: String, query: String): Boolean {
-        val w = words(name).filter { it !in QUALITY }
+    private fun wholeWords(nameWords: List<String>, query: String): Boolean {
+        val w = nameWords.filter { it !in QUALITY }
         for (from in w.indices) {
             val sb = StringBuilder()
             for (i in from until w.size) {
@@ -64,16 +72,16 @@ object TtVoice {
     fun score(query: String, c: Candidate): Int {
         if (query.isEmpty()) return 0
         if (c.number != null && query == c.number) return 95
-        val name = normalize(c.name)
+        val name = c.normName
         if (name.isEmpty()) return 0
         return when {
             name == query -> 100
-            words(c.name).filter { it !in FILLER && it !in QUALITY }.joinToString("") == query -> 90
-            normalize(c.label) == query -> 98
+            c.plainName == query -> 90
+            c.normLabel == query -> 98
             name.startsWith(query) -> 80 - (name.length - query.length).coerceAtMost(20)
             query.startsWith(name) && name.length >= 3 -> 70 - (query.length - name.length).coerceAtMost(20)
             // ganze Wörter im längeren Namen („South Park“ in „Comedy Central South Park“)
-            query.length >= 4 && wholeWords(c.name, query) -> 72
+            query.length >= 4 && wholeWords(c.nameWords, query) -> 72
             query.length >= 3 && name.contains(query) -> 55
             name.length >= 3 && query.contains(name) -> 50
             else -> 0
