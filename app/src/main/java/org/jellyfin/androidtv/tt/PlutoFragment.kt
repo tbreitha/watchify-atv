@@ -818,6 +818,8 @@ private fun PlayerInfo(source: TtFastProvider, channel: PlutoChannel, now: Long,
 					color = Grau, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
 				)
 			}
+			Spacer(Modifier.width(18.dp))
+			TtUhr(Modifier.align(Alignment.Top))
 		}
 		Text(stringResource(R.string.tt_pluto_player_hint), color = Color(0xFF6B7280), fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
 	}

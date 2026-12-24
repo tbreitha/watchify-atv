@@ -3,22 +3,34 @@ package org.jellyfin.androidtv.tt
 import android.view.KeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.ui.base.Text
 import java.time.Duration
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /** Gemeinsame Bausteine der Tuner-Tags-Oberflächen (Farben, Uhrzeit, Fortschritt, Restzeit, Tasten, Fokus). */
 
@@ -34,6 +46,26 @@ internal val SpurDunkel = Color(0xFF374151)
 
 /** „HH:mm“ – für LocalDateTime (Jellyfin) und Instant (Pluto/M3U, in der Zeitzone des Geräts). */
 internal val uhr: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault())
+
+/** Datum unter der Uhr in den Infoleisten, z. B. „Donnerstag, 24. Dezember“ (Sprache des Geräts). */
+private val datum: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.getDefault())
+
+/** Aktuelle Uhrzeit mit Datum darunter, rechtsbündig – oben rechts in den Infoleisten der Player. */
+@Composable
+internal fun TtUhr(modifier: Modifier = Modifier) {
+	var jetzt by remember { mutableStateOf(LocalDateTime.now()) }
+	LaunchedEffect(Unit) {
+		while (true) {
+			jetzt = LocalDateTime.now()
+			// bis kurz nach dem nächsten Minutenwechsel warten
+			delay(60_000L - System.currentTimeMillis() % 60_000L + 50)
+		}
+	}
+	Column(modifier, horizontalAlignment = Alignment.End) {
+		Text(jetzt.format(uhr), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+		Text(jetzt.format(datum), color = Grau, fontSize = 14.sp, maxLines = 1)
+	}
+}
 
 /** OK-Taste der Fernbedienung (Mitte, Enter, Ziffernblock-Enter). */
 internal fun isOk(code: Int) =
