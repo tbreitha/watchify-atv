@@ -80,6 +80,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import timber.log.Timber
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.ScreensaverLock
 import org.jellyfin.androidtv.ui.base.Text
@@ -304,9 +305,15 @@ internal fun PlutoScreen(provider: TtFastProvider, toolbar: @Composable () -> Un
 			}
 		} else {
 			val inCategory = categories.firstOrNull { it.first == p.category }?.second.orEmpty()
+			// Favoriten: Senderleiste und ▲/▼ zeigen die ganze Liste, aus der der laufende Sender stammt
+			var sourceList by remember { mutableStateOf<List<PlutoChannel>?>(null) }
+			LaunchedEffect(p.channelId) {
+				if (provider !== TtFavoritesTv || sourceList?.any { it.id == p.channelId } == true) return@LaunchedEffect
+				sourceList = runCatching { TtFavoritesTv.sourceListOf(p.channelId) }.getOrNull()?.takeIf { l -> l.any { it.id == p.channelId } }
+			}
 			PlutoPlayer(
 				provider = provider,
-				channels = inCategory,
+				channels = sourceList?.takeIf { l -> l.any { it.id == p.channelId } } ?: inCategory,
 				channelId = p.channelId,
 				onSwitch = { id -> play(p.copy(channelId = id)) },
 				onPrevious = { previous?.takeIf { prev -> categories.any { it.first == prev.category } }?.let { play(it) } },
@@ -632,6 +639,7 @@ private fun PlutoPlayer(
 	DisposableEffect(player) {
 		val listener = object : Player.Listener {
 			override fun onPlayerError(error: PlaybackException) {
+				Timber.w(error, "TV-Liste: Wiedergabefehler (%s), Versuch %d", provider.title, retries + 1)
 				// erst neu versuchen (z. B. Sitzung abgelaufen, aus dem Live-Fenster gefallen), dann melden
 				if (retries < 2) {
 					retries++
@@ -671,7 +679,7 @@ private fun PlutoPlayer(
 			player.setMediaItem(MediaItem.Builder().setUri(url).setMimeType(provider.mimeTypeFor(channelId, url)).build())
 			player.prepare()
 			player.play()
-		}.onFailure { status = errorText }
+		}.onFailure { Timber.w(it, "TV-Liste: Sender %s (%s) nicht startbar", channelId, provider.title); status = errorText }
 	}
 
 	// Infoeinblendung beim Umschalten / auf OK, nach 6 s wieder aus

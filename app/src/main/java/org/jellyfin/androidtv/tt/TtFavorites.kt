@@ -163,11 +163,26 @@ object TtFavoritesTv : TtFastProvider {
 	override fun userAgentFor(channelId: String): String =
 		TtFavorites.sources[channelId.substringBefore('|')]?.userAgent ?: userAgent
 
-	override fun mimeTypeFor(channelId: String, url: String): String? =
-		TtFavorites.sources[channelId.substringBefore('|')]?.mimeType(url) ?: mimeType(url)
+	// null vom Angebot heißt „Player erkennt selbst“ (MPEG-TS der TV-Listen) – nicht durch HLS ersetzen
+	override fun mimeTypeFor(channelId: String, url: String): String? {
+		val provider = TtFavorites.sources[channelId.substringBefore('|')] ?: return mimeType(url)
+		return provider.mimeType(url)
+	}
 
 	override suspend fun invalidateSession() {
 		TtFavorites.sources.values.forEach { it.invalidateSession() }
+	}
+
+	/**
+	 * Ganze Liste, aus der ein Favorit stammt (gleiche Kategorie/Gruppe im echten Angebot), mit Favoriten-Schlüsseln
+	 * als IDs – für Senderleiste und ▲/▼ im Player, damit man von einem Favoriten aus durch dessen Liste schalten kann.
+	 */
+	suspend fun sourceListOf(key: String): List<PlutoChannel>? = withContext(Dispatchers.IO) {
+		val source = key.substringBefore('|')
+		val id = key.substringAfter('|')
+		val list = TtFavorites.channels(source) ?: return@withContext null
+		val category = list.firstOrNull { it.id == id }?.category ?: return@withContext null
+		list.filter { it.category == category }.map { it.copy(id = "$source|${it.id}") }
 	}
 
 	/** Angebot eines Senders (für die Infoeinblendung: Logo des echten Angebots). */
