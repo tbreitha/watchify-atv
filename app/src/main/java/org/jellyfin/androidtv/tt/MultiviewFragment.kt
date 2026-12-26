@@ -210,7 +210,13 @@ private fun Tile(
 				)
 			}
 			ExoPlayer.Builder(context, renderers)
-		} else ExoPlayer.Builder(context)
+		} else ExoPlayer.Builder(
+			context,
+			// Hardware-Decoder zuerst, FFmpeg für Ton, den das Gerät nicht kann (MP2 bei ARD/ZDF aus TV-Listen, AC-3)
+			androidx.media3.exoplayer.DefaultRenderersFactory(context)
+				.setEnableDecoderFallback(true)
+				.setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON),
+		)
 		builder.build().apply {
 			playWhenReady = true
 		}

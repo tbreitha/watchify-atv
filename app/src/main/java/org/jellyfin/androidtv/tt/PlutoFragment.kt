@@ -625,8 +625,15 @@ private fun PlutoPlayer(
 	// Pluto liefert HLS mit AES-128; Weiterleitungen zwischen den CDNs zulassen. User-Agent wird je Sender gesetzt
 	// (Favoriten mischen Angebote mit unterschiedlicher Kennung)
 	val http = remember { DefaultHttpDataSource.Factory().setUserAgent(provider.userAgent).setAllowCrossProtocolRedirects(true) }
+	// Ton: TV-Listen (Sat/Kabel per IPTV) senden bei ARD, ZDF, 3sat … MP2, oft auch AC-3 – viele Fernseher haben dafür
+	// keinen Decoder, dann läuft das Bild stumm. Wie im Jellyfin-Player springt der FFmpeg-Decoder ein (Gerät zuerst).
+	val renderers = remember {
+		androidx.media3.exoplayer.DefaultRenderersFactory(context)
+			.setEnableDecoderFallback(true)
+			.setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+	}
 	val player = remember {
-		ExoPlayer.Builder(context)
+		ExoPlayer.Builder(context, renderers)
 			.setMediaSourceFactory(DefaultMediaSourceFactory(context).setDataSourceFactory(http))
 			.build()
 			.apply {
